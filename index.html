@@ -1218,367 +1218,367 @@
 
   <script>
     // ============================================================================
-    // 1. STATE GLOBAL & KONSTANTA APLIKASI
+    // 1. STATE APLIKASI & MASTER CEKLIS KARAKTER PERMANEN (152 INDIKATOR)
     // ============================================================================
-    const DB_NAME = 'DB_PAUD_2025_PRO';
-    const DB_VERSION = 3;
-    let db = null;
-
-    // Standar Indikator Ceklis Karakter Permanen (Agama, Jati Diri, & Sains)
-    const DEFAULT_CEKLIS_KARAKTER = {
-      AGAMA: [
-        {
-          pilarKode: 'PILAR_1',
-          pilarNama: 'Pilar 1: Cinta Tuhan dan Segenap Ciptaan-Nya',
-          indikator: [
-            { ckId: 'P1_1', teks: 'Berperilaku menyayangi sesama manusia dengan baik (tidak menyakiti).' },
-            { ckId: 'P1_2', teks: 'Berperilaku menyayangi lingkungan dan binatang (merawat tanaman, menyayangi binatang).' },
-            { ckId: 'P1_3', teks: 'Terbiasa menyayangi Tuhan dan bersyukur atas nikmat-Nya dengan cara berdoa, bershalawat, mengucap kalimat tayyibah, dan bersikap khusyuk saat berdoa.' },
-            { ckId: 'P1_4', teks: 'Bersyukur sebagai makhluk ciptaan Tuhan yang Maha Esa.' },
-            { ckId: 'P1_5', teks: 'Menghormati teman yang berbeda agama dan tidak mengganggu teman beribadah.' },
-            { ckId: 'P1_6', teks: 'Berperilaku baik kepada orang tua, guru, dan teman (berbicara lembut dan ramah).' }
-          ]
-        },
-        {
-          pilarKode: 'PILAR_2',
-          pilarNama: 'Pilar 2: Mandiri, Disiplin, dan Tanggung Jawab',
-          indikator: [
-            { ckId: 'P2_1', teks: 'Memakai dan melepas sepatu sendiri.' },
-            { ckId: 'P2_2', teks: 'Menyiapkan dan membereskan peralatan main/belajar sendiri setelah digunakan.' },
-            { ckId: 'P2_3', teks: 'Makan dan minum sendiri dengan tertib dan rapi.' },
-            { ckId: 'P2_4', teks: 'Buang air kecil/besar di toilet secara mandiri.' },
-            { ckId: 'P2_5', teks: 'Menjaga barang miliknya sendiri.' },
-            { ckId: 'P2_6', teks: 'Datang ke sekolah tepat waktu.' },
-            { ckId: 'P2_7', teks: 'Menaati tata tertib dan aturan kelas.' },
-            { ckId: 'P2_8', teks: 'Mengikuti kegiatan pembelajaran dari awal hingga selesai.' },
-            { ckId: 'P2_9', teks: 'Menyelesaikan tugas yang diberikan guru dengan tuntas.' },
-            { ckId: 'P2_10', teks: 'Berani mengakui kesalahan yang dilakukan.' },
-            { ckId: 'P2_11', teks: 'Membuang sampah pada tempatnya.' },
-            { ckId: 'P2_12', teks: 'Mengembalikan barang pada tempat semula.' }
-          ]
-        },
-        {
-          pilarKode: 'PILAR_3',
-          pilarNama: 'Pilar 3: Jujur, Amanah, dan Berkata Bijak',
-          indikator: [
-            { ckId: 'P3_1', teks: 'Berkata jujur dan menyampaikan sesuatu sesuai kenyataan.' },
-            { ckId: 'P3_2', teks: 'Tidak mengambil barang milik teman atau orang lain.' },
-            { ckId: 'P3_3', teks: 'Mengembalikan barang yang dipinjam atau ditemukan.' },
-            { ckId: 'P3_4', teks: 'Menepati janji yang telah dibuat.' },
-            { ckId: 'P3_5', teks: 'Menyampaikan pesan/amanah yang dititipkan.' },
-            { ckId: 'P3_6', teks: 'Berbicara dengan kata-kata yang baik dan sopan (tidak berkata kotor/kasar).' },
-            { ckId: 'P3_7', teks: 'Tidak mengejek, mencela, atau memanggil teman dengan julukan buruk.' }
-          ]
-        },
-        {
-          pilarKode: 'PILAR_4',
-          pilarNama: 'Pilar 4: Hormat dan Santun',
-          indikator: [
-            { ckId: 'P4_1', teks: 'Mengucapkan salam saat datang dan pulang sekolah.' },
-            { ckId: 'P4_2', teks: 'Berjabat tangan dan mencium tangan orang tua serta guru dengan santun.' },
-            { ckId: 'P4_3', teks: 'Berbicara dengan nada suara lembut dan santun.' },
-            { ckId: 'P4_4', teks: 'Mendengarkan dengan baik saat guru atau teman berbicara.' },
-            { ckId: 'P4_5', teks: 'Tidak memotong pembicaraan orang lain.' },
-            { ckId: 'P4_6', teks: 'Mengucapkan kata "tolong" saat meminta bantuan.' },
-            { ckId: 'P4_7', teks: 'Mengucapkan kata "maaf" saat melakukan kesalahan atau tidak sengaja menyakiti teman.' },
-            { ckId: 'P4_8', teks: 'Mengucapkan kata "terima kasih" setelah menerima bantuan atau pemberian.' },
-            { ckId: 'P4_9', teks: 'Mengucapkan kata "permisi" saat lewat di depan orang lain.' },
-            { ckId: 'P4_10', teks: 'Duduk dengan sikap yang sopan dan tertib.' },
-            { ckId: 'P4_11', teks: 'Menghormati orang yang lebih tua.' },
-            { ckId: 'P4_12', teks: 'Menyayangi adik atau teman yang lebih muda.' },
-            { ckId: 'P4_13', teks: 'Mematuhi nasihat dan perintah orang tua serta guru.' },
-            { ckId: 'P4_14', teks: 'Menghargai pendapat dan hasil karya teman.' }
-          ]
-        },
-        {
-          pilarKode: 'PILAR_5',
-          pilarNama: 'Pilar 5: Dermawan, Suka Menolong, dan Kerja Sama',
-          indikator: [
-            { ckId: 'P5_1', teks: 'Mau berbagi makanan, mainan, atau alat belajar dengan teman.' },
-            { ckId: 'P5_2', teks: 'Suka menolong teman atau guru yang membutuhkan bantuan.' },
-            { ckId: 'P5_3', teks: 'Mampu bekerja sama dengan teman dalam bermain maupun menyelesaikan tugas kelompok.' }
-          ]
-        },
-        {
-          pilarKode: 'PILAR_6',
-          pilarNama: 'Pilar 6: Percaya Diri, Kreatif, dan Pantang Menyerah',
-          indikator: [
-            { ckId: 'P6_1', teks: 'Berani tampil di depan kelas (bernyanyi, bercerita, atau memimpin doa).' },
-            { ckId: 'P6_2', teks: 'Berani mengemukakan pendapat dan bertanya kepada guru.' },
-            { ckId: 'P6_3', teks: 'Mampu mengambil keputusan sederhana sendiri.' },
-            { ckId: 'P6_4', teks: 'Menunjukkan rasa bangga terhadap hasil karyanya sendiri.' },
-            { ckId: 'P6_5', teks: 'Mampu menghasilkan ide atau karya kreatif dari berbagai media.' },
-            { ckId: 'P6_6', teks: 'Berani mencoba kegiatan atau permainan baru.' },
-            { ckId: 'P6_7', teks: 'Tidak mudah menangis atau mengeluh saat menghadapi kesulitan.' },
-            { ckId: 'P6_8', teks: 'Berusaha menyelesaikan tugas yang sulit hingga tuntas (pantang menyerah).' },
-            { ckId: 'P6_9', teks: 'Tetap semangat memperbaiki pekerjaan jika terjadi kesalahan.' }
-          ]
-        },
-        {
-          pilarKode: 'PILAR_7',
-          pilarNama: 'Pilar 7: Pemimpin yang Baik dan Adil',
-          indikator: [
-            { ckId: 'P7_1', teks: 'Mampu memimpin barisan atau doa bersama dengan tertib.' },
-            { ckId: 'P7_2', teks: 'Mampu mengajak teman melakukan kegiatan positif.' },
-            { ckId: 'P7_3', teks: 'Mau bergantian dan antre dengan sabar saat bermain.' },
-            { ckId: 'P7_4', teks: 'Bersikap adil dan tidak membeda-bedakan teman.' },
-            { ckId: 'P7_5', teks: 'Mampu menjadi penengah sederhana saat teman berselisih.' },
-            { ckId: 'P7_6', teks: 'Mengingatkan teman dengan baik jika melanggar aturan kelas.' },
-            { ckId: 'P7_7', teks: 'Memberi contoh perilaku disiplin dan tertib bagi teman-temannya.' }
-          ]
-        },
-        {
-          pilarKode: 'PILAR_8',
-          pilarNama: 'Pilar 8: Baik dan Rendah Hati',
-          indikator: [
-            { ckId: 'P8_1', teks: 'Bersikap ramah, murah senyum, dan tidak sombong.' },
-            { ckId: 'P8_2', teks: 'Mau memuji kebaikan dan hasil karya teman.' },
-            { ckId: 'P8_3', teks: 'Mau memaafkan kesalahan teman dan tidak menyimpan dendam.' },
-            { ckId: 'P8_4', teks: 'Menerima nasihat, kritik, atau masukan dari guru dan teman dengan lapang dada.' }
-          ]
-        },
-        {
-          pilarKode: 'PILAR_9',
-          pilarNama: 'Pilar 9: Toleran, Cinta Damai, dan Bersatu',
-          indikator: [
-            { ckId: 'P9_1', teks: 'Menghargai perbedaan agama, suku, bahasa, dan budaya teman.' },
-            { ckId: 'P9_2', teks: 'Mau berteman dan bermain dengan siapa saja tanpa memilih-milih.' },
-            { ckId: 'P9_3', teks: 'Tidak suka bertengkar, memukul, atau mendorong teman.' },
-            { ckId: 'P9_4', teks: 'Mau berdamai kembali setelah berselisih dengan teman.' },
-            { ckId: 'P9_5', teks: 'Menjaga kerukunan dan kekompakan bersama teman di kelas.' },
-            { ckId: 'P9_6', teks: 'Menghormati perbedaan pendapat saat bermain bersama.' },
-            { ckId: 'P9_7', teks: 'Menunjukkan rasa cinta tanah air dan bangga sebagai anak Indonesia.' },
-            { ckId: 'P9_8', teks: 'Ikut serta dalam kegiatan kebersamaan di lingkungan sekolah.' }
-          ]
-        },
-        {
-          pilarKode: 'PILAR_K4',
-          pilarNama: 'Pilar K4: Kebersihan, Kerapian, Kesehatan, dan Keamanan',
-          indikator: [
-            { ckId: 'K4_1', teks: 'Mencuci tangan dengan sabun sebelum dan sesudah makan serta setelah bermain.' },
-            { ckId: 'K4_2', teks: 'Menjaga kebersihan badan, kuku, gigi, dan rambut.' },
-            { ckId: 'K4_3', teks: 'Berpakaian bersih, sopan, dan rapi.' },
-            { ckId: 'K4_4', teks: 'Menjaga kebersihan ruang kelas dan halaman sekolah.' },
-            { ckId: 'K4_5', teks: 'Menyimpan sepatu dan tas pada tempat yang telah disediakan.' },
-            { ckId: 'K4_6', teks: 'Menutup mulut dan hidung saat batuk atau bersin.' },
-            { ckId: 'K4_7', teks: 'Membiasakan makan makanan sehat dan bergizi.' },
-            { ckId: 'K4_8', teks: 'Membiasakan minum air putih yang cukup.' },
-            { ckId: 'K4_9', teks: 'Tidak jajan sembarangan di luar pengawasan guru/orang tua.' },
-            { ckId: 'K4_10', teks: 'Menggunakan alat bermain dan alat belajar (gunting, pensil, dll.) dengan aman.' },
-            { ckId: 'K4_11', teks: 'Berhati-hati saat berlari, melompat, atau menaiki tangga/permainan luar.' },
-            { ckId: 'K4_12', teks: 'Menghindari benda-benda berbahaya (benda tajam, listrik, bahan kimia).' },
-            { ckId: 'K4_13', teks: 'Mengenal identitas diri dan anggota keluarga untuk keselamatan diri.' },
-            { ckId: 'K4_14', teks: 'Mengetahui cara meminta pertolongan kepada orang dewasa yang dipercaya saat bahaya.' },
-            { ckId: 'K4_15', teks: 'Menjaga keamanan diri dan teman saat bermain bersama.' }
-          ]
-        },
-        {
-          pilarKode: 'A2_AGAMA',
-          pilarNama: 'A.2: Nilai Agama dan Budi Pekerti',
-          indikator: [
-            { ckId: 'A2_1', teks: 'Anak percaya kepada Tuhan Yang Maha Esa, mulai mengenal dan mempraktikkan ajaran pokok sesuai dengan agama dan kepercayaannya.' },
-            { ckId: 'A2_2', teks: 'Melafalkan doa-doa harian (sebelum/sesudah belajar, makan, masuk/keluar kamar mandi, kedua orang tua).' },
-            { ckId: 'A2_3', teks: 'Mengenal dan melafalkan surat-surat pendek serta hadits pilihan.' },
-            { ckId: 'A2_4', teks: 'Mengenal dan mempraktikkan tata cara ibadah harian (wudhu dan gerakan/bacaan shalat).' },
-            { ckId: 'A2_5', teks: 'Mengenal hari-hari besar keagamaan dan kisah teladan Nabi/tokoh agama.' },
-            { ckId: 'A2_6', teks: 'Anak berpartisipasi aktif dalam menjaga kebersihan, kesehatan, dan keselamatan diri sebagai bentuk rasa sayang terhadap dirinya dan rasa syukur pada Tuhan Yang Maha Esa.' }
-          ]
-        },
-        {
-          pilarKode: 'SUB_ELEMEN',
-          pilarNama: 'Sub Elemen: Nilai Agama dan Budi Pekerti',
-          indikator: [
-            { ckId: 'SE_1', teks: 'Anak mengenal nama Tuhan dan dapat menyebutkan sifat-sifat Tuhan sebagai pencipta.' },
-            { ckId: 'SE_2', teks: 'Anak mengenal simbol-simbol dan tempat ibadah sesuai agama dan kepercayaannya.' },
-            { ckId: 'SE_3', teks: 'Anak mempraktikkan kegiatan ibadah sehari-hari sesuai tuntunan agamanya.' },
-            { ckId: 'SE_4', teks: 'Anak menunjukkan perilaku santun dan akhlak mulia dalam berinteraksi dengan orang tua, guru, dan teman.' },
-            { ckId: 'SE_5', teks: 'Anak membiasakan diri mengucapkan salam, terima kasih, maaf, dan tolong.' },
-            { ckId: 'SE_6', teks: 'Anak menunjukkan sikap jujur dalam perkataan dan perbuatan sehari-hari.' },
-            { ckId: 'SE_7', teks: 'Anak terbiasa merawat kebersihan diri (mencuci tangan, menggosok gigi, berpakaian bersih) sebagai wujud syukur kepada Tuhan.' },
-            { ckId: 'SE_8', teks: 'Anak mengenal makanan dan minuman yang halal, sehat, dan bergizi.' },
-            { ckId: 'SE_9', teks: 'Anak menjaga keselamatan diri dari bahaya di lingkungan sekitar.' },
-            { ckId: 'SE_10', teks: 'Anak menunjukkan sikap menghargai dan menghormati teman yang berbeda agama maupun latar belakang.' },
-            { ckId: 'SE_11', teks: 'Anak tidak mengganggu teman yang sedang melaksanakan ibadah.' },
-            { ckId: 'SE_12', teks: 'Anak mengenal berbagai makhluk ciptaan Tuhan (manusia, hewan, tumbuhan) dan benda-benda alam.' },
-            { ckId: 'SE_13', teks: 'Anak menunjukkan perilaku menyayangi dan merawat tanaman di lingkungan sekitar.' },
-            { ckId: 'SE_14', teks: 'Anak menunjukkan perilaku menyayangi hewan peliharaan dan ciptaan Tuhan lainnya.' },
-            { ckId: 'SE_15', teks: 'Anak menjaga kebersihan lingkungan dengan membuang sampah pada tempatnya dan menjaga kerapian kelas.' },
-            { ckId: 'SE_16', teks: 'Anak menghemat penggunaan air dan listrik dalam kegiatan sehari-hari.' },
-            { ckId: 'SE_17', teks: 'Anak mengungkapkan rasa syukur atas keindahan alam dan ciptaan Tuhan Yang Maha Esa.' }
-          ]
-        }
-      ],
-      JATI_DIRI: [
-        {
-          pilarKode: 'JD_I',
-          pilarNama: 'I. Anak menunjukkan kemampuan dasar berpikir kritis, kreatif, dan kolaboratif',
-          indikator: [
-            { ckId: 'JD_I_1', teks: 'Mampu mengenali emosi yang dirasakannya dan situasi yang menyebabkannya.' },
-            { ckId: 'JD_I_2', teks: 'Mampu mengenali emosi orang-orang terdekatnya melalui kemampuannya mengidentifikasi berbagai ekspresi wajah yang ditunjukkan kepadanya (misalnya ekspresi marah, senang, terkejut, sedih, dll).' },
-            { ckId: 'JD_I_3', teks: 'Mampu mengekspresikan emosinya secara wajar.' },
-            { ckId: 'JD_I_4', teks: 'Mampu menggunakan strategi sederhana untuk meregulasi (mengelola) emosi.' }
-          ]
-        },
-        {
-          pilarKode: 'JD_II',
-          pilarNama: 'II. Anak mengenal dan memiliki perilaku positif terhadap diri dan lingkungan (keluarga, sekolah, masyarakat, negara, dan dunia) serta rasa bangga sebagai anak Indonesia yang berlandaskan Pancasila',
-          indikator: [
-            { ckId: 'JD_II_1', teks: 'Memiliki gambaran yang positif tentang dirinya untuk membangun kepercayaan diri.' },
-            { ckId: 'JD_II_2', teks: 'Mengidentifikasi nilai-nilai positif dalam keluarganya.' },
-            { ckId: 'JD_II_3', teks: 'Mengenali identitas diri melalui kebiasaan budaya dalam keluarga.' },
-            { ckId: 'JD_II_4', teks: 'Menunjukkan rasa ingin tahu terhadap budaya-budaya yang berbeda.' },
-            { ckId: 'JD_II_5', teks: 'Menunjukkan sikap positif terhadap budaya-budaya yang beragam.' },
-            { ckId: 'JD_II_6', teks: 'Menunjukkan sikap positif terhadap identitas kebangsaannya sebagai anak Indonesia.' }
-          ]
-        },
-        {
-          pilarKode: 'JD_III',
-          pilarNama: 'III. Anak menyesuaikan diri dengan lingkungan, aturan, dan norma yang berlaku',
-          indikator: [
-            { ckId: 'JD_III_1', teks: 'Mengetahui aturan yang berlaku di lingkungan rumah, sekolah, maupun di lingkungan masyarakat.' },
-            { ckId: 'JD_III_2', teks: 'Anak mengetahui sanksi yang didapat jika berperilaku tidak sesuai dengan aturan yang berlaku di lingkungan rumah, sekolah, maupun di lingkungan masyarakat.' },
-            { ckId: 'JD_III_3', teks: 'Anak mengetahui manfaat jika berperilaku sesuai dengan aturan yang berlaku di lingkungan rumah, sekolah, maupun di lingkungan masyarakat.' },
-            { ckId: 'JD_III_4', teks: 'Anak menyesuaikan perilaku dengan aturan yang berlaku di lingkungan rumah, sekolah, maupun di lingkungan masyarakat.' }
-          ]
-        },
-        {
-          pilarKode: 'JD_IV',
-          pilarNama: 'IV. Anak menggunakan fungsi gerak (motorik kasar, halus, dan taktil) untuk mengeksplorasi dan memanipulasi berbagai objek dan lingkungan sekitar sebagai bentuk pengembangan diri',
-          indikator: [
-            { ckId: 'JD_IV_1', teks: 'Anak mampu mengendalikan gerakan motorik kasar dan motorik halus.' },
-            { ckId: 'JD_IV_2', teks: 'Anak melakukan gerakan motorik kasar untuk mengeksplorasi dan memanipulasi objek-objek yang ada di lingkungannya.' },
-            { ckId: 'JD_IV_3', teks: 'Anak melakukan gerakan motorik halus untuk mengeksplorasi dan memanipulasi objek-objek yang ada di lingkungannya.' },
-            { ckId: 'JD_IV_4', teks: 'Anak menggunakan inderanya untuk mengeksplorasi objek-objek yang ada di lingkungannya.' }
-          ]
-        }
-      ],
-      SAINS: [
-        {
-          pilarKode: 'SN_I',
-          pilarNama: 'I. Anak mengenali dan memahami berbagai informasi, mengkomunikasikan perasaan dan pikiran secara lisan, tulisan, atau menggunakan berbagai media serta membangun percakapan',
-          indikator: [
-            { ckId: 'SN_I_1', teks: 'Menyimak dan merespon orang lain dalam berbagai konteks.' },
-            { ckId: 'SN_I_2', teks: 'Memahami arti atau informasi dari gambar, tanda atau simbol (termasuk angka dan huruf) bahkan cerita.' },
-            { ckId: 'SN_I_3', teks: 'Mampu mengungkapkan, menunjukkan atau menceritakan informasi dari gambar, tanda, simbol (termasuk angka dan huruf) dan cerita.' },
-            { ckId: 'SN_I_4', teks: 'Dapat menceritakan mengenai ide, gagasan dan perasaannya.' },
-            { ckId: 'SN_I_5', teks: 'Mengekspresikan ide, gagasan, perasaan melalui tulisan, gambar atau karya dalam berbagai media.' },
-            { ckId: 'SN_I_6', teks: 'Merespon secara tepat dalam komunikasi dua arah dan terlibat percakapan.' }
-          ]
-        },
-        {
-          pilarKode: 'SN_II',
-          pilarNama: 'II. Anak menunjukkan minat, kegemaran, dan berpartisipasi dalam kegiatan pra membaca dan pra menulis',
-          indikator: [
-            { ckId: 'SN_II_1', teks: 'Memusatkan dan mempertahankan perhatian terhadap pendidik atau informasi yang diberikan sebagai indikasi dalam kemampuan menyimak dan memirsa.' },
-            { ckId: 'SN_II_2', teks: 'Anak dapat mengingat dan menyebutkan peristiwa atau tokoh dalam cerita atau informasi yang didapatkannya dari buku cerita atau sumber lain sebagai indikasi dalam kemampuan menyimak dan memirsa.' },
-            { ckId: 'SN_II_3', teks: 'Mengenal dan menyebutkan lebih dari satu ciri atau aspek dari objek yang diobservasi seperti warna, aroma, bunyi, bentuk dan rasa.' },
-            { ckId: 'SN_II_4', teks: 'Bertanya atau bercakap-cakap mengenai cerita yang didapatkan dari buku-buku cerita atau sumber lain.' },
-            { ckId: 'SN_II_5', teks: 'Mengenal fonik setiap huruf dan dapat mengatakannya dengan benda-benda, orang atau objek disekitarnya.' }
-          ]
-        },
-        {
-          pilarKode: 'SN_III',
-          pilarNama: 'III. Anak mengenali dan menggunakan konsep pramatematika untuk memecahkan masalah di dalam kehidupan sehari-hari',
-          indikator: [
-            { ckId: 'SN_III_1', teks: 'Mampu memahami pola, simbol dan data (termasuk angka dan huruf) yang diamati di lingkungan sekitarnya sebagai informasi untuk memecahkan masalah dalam kehidupan sehari-hari.' },
-            { ckId: 'SN_III_2', teks: 'Mampu membilang jumlah benda atau objek dan menggunakan angka sebagai simbol jumlah objek atau benda.' },
-            { ckId: 'SN_III_3', teks: 'Mampu membedakan, mengelompokkan objek atau benda di lingkungan sekitarnya berdasarkan karakteristik (bentuk, ukuran, jarak dan sebagainya).' },
-            { ckId: 'SN_III_4', teks: 'Melakukan operasi matematika sederhana menggunakan objek konkret.' }
-          ]
-        },
-        {
-          pilarKode: 'SN_IV',
-          pilarNama: 'IV. Anak menunjukkan kemampuan dasar berpikir kritis, kreatif dan kolaboratif',
-          indikator: [
-            { ckId: 'SN_IV_1', teks: 'Dapat menyebutkan atau menunjukkan perbedaan informasi yang disajikan, dapat membedakan mana yang nyata dan tidak nyata, mana yang benar dan yang salah.' },
-            { ckId: 'SN_IV_2', teks: 'Mengetahui hubungan sebab-akibat suatu peristiwa atau kejadian sehari-hari.' },
-            { ckId: 'SN_IV_3', teks: 'Dapat memunculkan ide atau gagasan baru dalam kegiatan sehari-hari.' },
-            { ckId: 'SN_IV_4', teks: 'Dapat bekerjasama menyelesaikan masalah yang dihadapi, serta mampu menyatukan hal atau berbagi informasi yang diketahui dengan teman-temannya.' }
-          ]
-        },
-        {
-          pilarKode: 'SN_V',
-          pilarNama: 'V. Anak menunjukkan rasa ingin tahu melalui observasi, eksplorasi, dan eksperimen dengan menggunakan lingkungan sekitar dan media sebagai sumber belajar untuk mendapatkan gagasan mengenai fenomena alam dan sosial',
-          indikator: [
-            { ckId: 'SN_V_1', teks: 'Mengenal dan menyebutkan ciri-ciri diri sendiri, orang lain dan dunia di sekitarnya, serta indera yang dimilikinya.' },
-            { ckId: 'SN_V_2', teks: 'Bersedia terlibat dalam kegiatan uji coba, membuat prediksi, kemudian mendapatkan pengetahuan dari kegiatan uji coba yang dilakukan.' },
-            { ckId: 'SN_V_3', teks: 'Mengajukan pertanyaan-pertanyaan mengapa dan apa yang menyebabkan suatu peristiwa atau kejadian.' }
-          ]
-        },
-        {
-          pilarKode: 'SN_VI',
-          pilarNama: 'VI. Anak menunjukkan kemampuan awal menggunakan dan merancang teknologi serta untuk mencari informasi, berkomunikasi, dan keterampilan secara aman dan bertanggung jawab',
-          indikator: [
-            { ckId: 'SN_VI_1', teks: 'Mendemonstrasikan penggunaan alat-alat maupun benda-benda yang memudahkan pekerjaan sesuai dengan fungsi alat tersebut tanpa merugikan dan membahayakan dirinya, orang lain, dan sekitarnya.' },
-            { ckId: 'SN_VI_2', teks: 'Memodifikasi peralatan maupun benda-benda yang ada untuk mempermudah aktivitasnya.' }
-          ]
-        },
-        {
-          pilarKode: 'SN_VII',
-          pilarNama: 'VII. Anak mengeksplorasi berbagai proses seni, mengekspresikan dirinya serta mengapresiasi karya seni',
-          indikator: [
-            { ckId: 'SN_VII_1', teks: 'Merasa senang terlibat dalam berbagai macam aktivitas seni seperti bernyanyi, menari, melukis, menggambar, membuat patung atau membentuk objek tertentu, membunyikan alat musik, bermain drama, dan lain-lain.' },
-            { ckId: 'SN_VII_2', teks: 'Memberikan respon atau mengutarakan perasaannya dalam rangka mengapresiasi karya seni.' }
-          ]
-        }
-      ]
-    };
+    const DB_NAME = 'PAUD_ADMIN_2025_DB';
+    const DB_VERSION = 2;
+    let dbInstance = null;
 
     const AppState = {
-      currentModule: 'dashboard',
+      schools: [],
       activeSchoolId: localStorage.getItem('paud_active_school_id') || '',
       activeClassId: localStorage.getItem('paud_active_class_id') || '',
-      activePeriodId: localStorage.getItem('paud_active_period_id') || '2025-2026_GANJIL',
-      schools: [],
       periods: [],
-      school: {},
+      activePeriodId: localStorage.getItem('paud_active_period_id') || '2025_2026_GANJIL',
+      school: null,
       students: [],
       attendanceMap: {},
       tpList: [],
       assessmentsCpMap: {},
-      ceklisKarakterMaster: JSON.parse(JSON.stringify(DEFAULT_CEKLIS_KARAKTER)),
       checklistsMap: {},
-      pilarMaster: [],
-      pilarAssessmentsMap: {},
       narrativesMap: {},
-      // State UI tab per modul
+      currentModule: 'dashboard',
+      activeTpElemen: 'AGAMA',
       activeCpTab: { AGAMA: 'REGULER', JATI_DIRI: 'REGULER', SAINS: 'REGULER' },
       activeCpTpId: { AGAMA: '', JATI_DIRI: '', SAINS: '' },
-      activeTpElemen: 'AGAMA',
       activeCeklisElemen: 'AGAMA',
-      activeCeklisPilarKode: { AGAMA: 'PILAR_1', JATI_DIRI: 'JD_I', SAINS: 'SN_I' },
+      activeCeklisPilarKode: { AGAMA: '', JATI_DIRI: '', SAINS: '' },
       showCeklisIndikator: { AGAMA: true, JATI_DIRI: true, SAINS: true },
       activeRekapElemen: 'AGAMA',
-      activePilarKode: 'PILAR_1',
-      selectedPilarReportStudentId: '',
       selectedRaporStudentId: '',
       activeRaporTab: 'NARASI',
-      activeRaporCeklisFilter: 'ALL'
+      activeRaporCeklisFilter: 'ALL',
+      ceklisKarakterMaster: {
+        AGAMA: [
+          {
+            pilarKode: 'AG_01',
+            pilarNama: '1. Keimanan, Ibadah & Doa Sehari-hari',
+            indikator: [
+              { ckId: 'AG1', teks: 'Mengenal Tuhan sebagai pencipta alam semesta dan makhluk hidup' },
+              { ckId: 'AG2', teks: 'Terbiasa membaca doa sebelum dan sesudah melakukan kegiatan' },
+              { ckId: 'AG3', teks: 'Menirukan dan mempraktikkan gerakan serta bacaan ibadah harian' },
+              { ckId: 'AG4', teks: 'Mengucapkan kalimat thayyibah / salam saat bertemu guru dan teman' },
+              { ckId: 'AG5', teks: 'Menghormati teman yang sedang beribadah atau berdoa' }
+            ]
+          },
+          {
+            pilarKode: 'AG_02',
+            pilarNama: '2. Pilar 1: Cinta Tuhan dan Segenap Ciptaan-Nya',
+            indikator: [
+              { ckId: 'AG6', teks: 'Menyayangi binatang dan merawat tanaman di sekitar sekolah/rumah' },
+              { ckId: 'AG7', teks: 'Menjaga kebersihan lingkungan sebagai wujud syukur kepada Tuhan' },
+              { ckId: 'AG8', teks: 'Tidak merusak fasilitas sekolah maupun alam sekitar' },
+              { ckId: 'AG9', teks: 'Bersyukur atas nikmat kesehatan dan makanan yang diberikan' },
+              { ckId: 'AG10', teks: 'Menunjukkan rasa sayang kepada keluarga, guru, dan sesama' }
+            ]
+          },
+          {
+            pilarKode: 'AG_03',
+            pilarNama: '3. Pilar 2: Kemandirian dan Tanggung Jawab',
+            indikator: [
+              { ckId: 'AG11', teks: 'Mampu memakai dan melepas sepatu atau pakaian sendiri' },
+              { ckId: 'AG12', teks: 'Merapikan kembali mainan dan peralatan belajar setelah digunakan' },
+              { ckId: 'AG13', teks: 'Menyelesaikan tugas bermain atau belajar hingga tuntas' },
+              { ckId: 'AG14', teks: 'Berani mengakui kesalahan dan bertanggung jawab atas perbuatannya' },
+              { ckId: 'AG15', teks: 'Mampu menjaga barang-barang milik pribadi dengan baik' }
+            ]
+          },
+          {
+            pilarKode: 'AG_04',
+            pilarNama: '4. Pilar 3: Kejujuran / Amanah dan Diplomatis',
+            indikator: [
+              { ckId: 'AG16', teks: 'Berkata jujur sesuai kenyataan kepada guru dan teman' },
+              { ckId: 'AG17', teks: 'Tidak mengambil barang milik teman tanpa izin' },
+              { ckId: 'AG18', teks: 'Menyampaikan pesan dari guru kepada orang tua dengan benar' },
+              { ckId: 'AG19', teks: 'Menyampaikan keinginan atau penolakan dengan bahasa yang sopan' },
+              { ckId: 'AG20', teks: 'Mau meminta maaf apabila berbuat salah kepada teman' }
+            ]
+          },
+          {
+            pilarKode: 'AG_05',
+            pilarNama: '5. Pilar 4: Hormat dan Santun',
+            indikator: [
+              { ckId: 'AG21', teks: 'Berbicara dengan nada suara lembut dan kata-kata santun' },
+              { ckId: 'AG22', teks: 'Mendengarkan ketika guru atau orang lain sedang berbicara' },
+              { ckId: 'AG23', teks: 'Membiasakan mengucapkan kata tolong, maaf, dan terima kasih' },
+              { ckId: 'AG24', teks: 'Menghormati orang tua, guru, dan orang yang lebih tua' },
+              { ckId: 'AG25', teks: 'Menaati tata tertib dan kesepakatan kelas yang telah dibuat' }
+            ]
+          },
+          {
+            pilarKode: 'AG_06',
+            pilarNama: '6. Pilar 5: Dermawan, Suka Menolong & Gotong Royong',
+            indikator: [
+              { ckId: 'AG26', teks: 'Mau berbagi makanan atau mainan dengan teman' },
+              { ckId: 'AG27', teks: 'Menolong teman yang mengalami kesulitan atau terjatuh' },
+              { ckId: 'AG28', teks: 'Bekerja sama dalam kegiatan kelompok atau piket kelas' },
+              { ckId: 'AG29', teks: 'Menunjukkan empati saat melihat teman bersedih' },
+              { ckId: 'AG30', teks: 'Antusias mengikuti kegiatan sosial atau berbagi sesama' }
+            ]
+          },
+          {
+            pilarKode: 'AG_07',
+            pilarNama: '7. Pilar 6: Percaya Diri, Kreatif dan Pantang Menyerah',
+            indikator: [
+              { ckId: 'AG31', teks: 'Berani tampil bercerita, bernyanyi, atau memimpin doa di depan kelas' },
+              { ckId: 'AG32', teks: 'Berani bertanya dan mengemukakan pendapat saat berdiskusi' },
+              { ckId: 'AG33', teks: 'Menunjukkan ide kreatif dalam membuat karya seni atau konstruksi' },
+              { ckId: 'AG34', teks: 'Tidak mudah mengeluh atau putus asa saat menghadapi tantangan' },
+              { ckId: 'AG35', teks: 'Mencoba hal-hal baru dengan penuh semangat' }
+            ]
+          },
+          {
+            pilarKode: 'AG_08',
+            pilarNama: '8. Pilar 7: Kepemimpinan dan Keadilan',
+            indikator: [
+              { ckId: 'AG36', teks: 'Bersedia antre dan menunggu giliran dengan tertib' },
+              { ckId: 'AG37', teks: 'Bermain sesuai aturan dan tidak berbuat curang' },
+              { ckId: 'AG38', teks: 'Bersikap adil dan tidak membeda-bedakan teman bermain' },
+              { ckId: 'AG39', teks: 'Mampu mengajak teman melakukan kegiatan positif bersama' },
+              { ckId: 'AG40', teks: 'Menghargai keputusan bersama dalam kelompok' }
+            ]
+          },
+          {
+            pilarKode: 'AG_09',
+            pilarNama: '9. Pilar 8: Baik dan Rendah Hati',
+            indikator: [
+              { ckId: 'AG41', teks: 'Bersikap ramah dan murah senyum kepada warga sekolah' },
+              { ckId: 'AG42', teks: 'Tidak menyombongkan diri atas kemampuan atau barang miliknya' },
+              { ckId: 'AG43', teks: 'Mau memaafkan kesalahan teman dengan tulus' },
+              { ckId: 'AG44', teks: 'Menerima masukan atau nasihat dari guru dengan lapang dada' },
+              { ckId: 'AG45', teks: 'Menghargai hasil karya teman dengan memberi pujian' }
+            ]
+          },
+          {
+            pilarKode: 'AG_10',
+            pilarNama: '10. Pilar 9: Toleransi, Kedamaian dan Kesatuan',
+            indikator: [
+              { ckId: 'AG46', teks: 'Mau berteman dengan siapa saja tanpa membedakan suku atau agama' },
+              { ckId: 'AG47', teks: 'Menghargai perbedaan pendapat dan kebiasaan teman' },
+              { ckId: 'AG48', teks: 'Menghindari pertengkaran dan mau berdamai saat berselisih' },
+              { ckId: 'AG49', teks: 'Hidup rukun dan harmonis saat bermain bersama' },
+              { ckId: 'AG50', teks: 'Mengenal keberagaman budaya dan hari besar keagamaan di Indonesia' }
+            ]
+          },
+          {
+            pilarKode: 'AG_11',
+            pilarNama: '11. Kebersihan Diri & Pola Hidup Sehat (PHBS)',
+            indikator: [
+              { ckId: 'AG51', teks: 'Terbiasa mencuci tangan dengan sabun sebelum dan sesudah makan' },
+              { ckId: 'AG52', teks: 'Membuang sampah pada tempatnya secara mandiri' },
+              { ckId: 'AG53', teks: 'Menjaga kebersihan pakaian, kuku, dan rambut' },
+              { ckId: 'AG54', teks: 'Terbiasa makan makanan sehat dan bergizi seimbang' },
+              { ckId: 'AG55', teks: 'Menggunakan toilet secara mandiri dan menyiram hingga bersih' }
+            ]
+          },
+          {
+            pilarKode: 'AG_12',
+            pilarNama: '12. Keselamatan Diri & Kepedulian Lingkungan',
+            indikator: [
+              { ckId: 'AG56', teks: 'Mengenal benda dan situasi yang berbahaya bagi keselamatan diri' },
+              { ckId: 'AG57', teks: 'Berhati-hati saat bermain di luar ruangan maupun menggunakan alat' },
+              { ckId: 'AG58', teks: 'Menghemat penggunaan air dan listrik di sekolah maupun rumah' },
+              { ckId: 'AG59', teks: 'Ikut menjaga kerapian dan keindahan ruang kelas' },
+              { ckId: 'AG60', teks: 'Memahami aturan keselamatan sederhana di jalan raya' }
+            ]
+          }
+        ],
+        JATI_DIRI: [
+          {
+            pilarKode: 'JD_01',
+            pilarNama: '1. Mengenal & Mengelola Emosi Diri',
+            indikator: [
+              { ckId: 'JD1', teks: 'Mengenali berbagai ekspresi emosi (senang, sedih, marah, takut)' },
+              { ckId: 'JD2', teks: 'Mampu mengungkapkan perasaan dengan kata-kata yang tepat' },
+              { ckId: 'JD3', teks: 'Mampu menenangkan diri saat merasa marah atau kecewa' },
+              { ckId: 'JD4', teks: 'Menunjukkan empati terhadap perasaan teman di sekitarnya' },
+              { ckId: 'JD5', teks: 'Bersikap sabar menunggu giliran dalam kegiatan bersama' },
+              { ckId: 'JD6', teks: 'Mampu menyesuaikan diri dengan lingkungan dan situasi baru' },
+              { ckId: 'JD7', teks: 'Menunjukkan rasa bangga terhadap hasil usaha sendiri' },
+              { ckId: 'JD8', teks: 'Menerima kekalahan dalam permainan dengan sportif' },
+              { ckId: 'JD9', teks: 'Tidak mudah menangis atau tantrum saat keinginannya tertunda' },
+              { ckId: 'JD10', teks: 'Menunjukkan keceriaan dan antusiasme saat mengikuti kegiatan' },
+              { ckId: 'JD11', teks: 'Mampu memilih kegiatan bermain sesuai minatnya sendiri' }
+            ]
+          },
+          {
+            pilarKode: 'JD_02',
+            pilarNama: '2. Identitas Diri, Keluarga & Budaya',
+            indikator: [
+              { ckId: 'JD12', teks: 'Menyebutkan identitas diri (nama lengkap, panggilan, usia, jenis kelamin)' },
+              { ckId: 'JD13', teks: 'Menyebutkan nama anggota keluarga dan alamat tempat tinggal' },
+              { ckId: 'JD14', teks: 'Mengenal ciri fisik dan kelebihan yang dimiliki diri sendiri' },
+              { ckId: 'JD15', teks: 'Mengenal budaya daerah setempat (bahasa, lagu, pakaian, makanan)' },
+              { ckId: 'JD16', teks: 'Bangga terhadap identitas diri, keluarga, dan tanah air Indonesia' },
+              { ckId: 'JD17', teks: 'Mengenal lambang negara Garuda Pancasila dan bendera Merah Putih' },
+              { ckId: 'JD18', teks: 'Menghargai peran setiap anggota keluarga dan profesi di masyarakat' },
+              { ckId: 'JD19', teks: 'Mengenal kebiasaan baik yang berlaku di rumah dan sekolah' },
+              { ckId: 'JD20', teks: 'Menunjukkan sikap hormat saat upacara bendera atau menyanyikan lagu wajib' },
+              { ckId: 'JD21', teks: 'Mampu menceritakan pengalaman menarik bersama keluarga' },
+              { ckId: 'JD22', teks: 'Menghargai keberagaman budaya teman di kelas' }
+            ]
+          },
+          {
+            pilarKode: 'JD_03',
+            pilarNama: '3. Interaksi Sosial & Perilaku Prososial',
+            indikator: [
+              { ckId: 'JD23', teks: 'Mampu menjalin pertemanan dan bermain bersama kelompok' },
+              { ckId: 'JD24', teks: 'Bekerja sama menyelesaikan proyek atau permainan kelompok' },
+              { ckId: 'JD25', teks: 'Mau berbagi alat main dan bahan belajar dengan teman' },
+              { ckId: 'JD26', teks: 'Mampu berkomunikasi dua arah secara efektif dengan guru dan teman' },
+              { ckId: 'JD27', teks: 'Menghargai hak milik orang lain' },
+              { ckId: 'JD28', teks: 'Mampu menyelesaikan konflik sederhana dengan berdiskusi' },
+              { ckId: 'JD29', teks: 'Mengikuti aturan permainan bersama secara konsisten' },
+              { ckId: 'JD30', teks: 'Menunjukkan sikap peduli dan suka membantu teman' },
+              { ckId: 'JD31', teks: 'Berani menyapa dan berkenalan dengan orang baru secara santun' },
+              { ckId: 'JD32', teks: 'Mampu mendengarkan pendapat teman tanpa memotong pembicaraan' },
+              { ckId: 'JD33', teks: 'Berpartisipasi aktif dalam kegiatan perayaan atau pentas sekolah' }
+            ]
+          },
+          {
+            pilarKode: 'JD_04',
+            pilarNama: '4. Perkembangan Motorik Kasar & Motorik Halus',
+            indikator: [
+              { ckId: 'JD34', teks: 'Melakukan gerakan keseimbangan (berjalan di atas papan titian, berdiri satu kaki)' },
+              { ckId: 'JD35', teks: 'Berlari, melompat, dan memanjat dengan koordinasi tubuh yang baik' },
+              { ckId: 'JD36', teks: 'Menangkap, melempar, dan menendang bola dengan terarah' },
+              { ckId: 'JD37', teks: 'Mengikuti gerakan senam, tari, atau permainan fisik dengan lincah' },
+              { ckId: 'JD38', teks: 'Memegang pensil, krayon, atau kuas dengan posisi jari yang benar' },
+              { ckId: 'JD39', teks: 'Menggunting kertas mengikuti pola garis lurus, lengkung, dan bentuk' },
+              { ckId: 'JD40', teks: 'Melipat, meremas, merobek, dan menempel kertas dengan rapi' },
+              { ckId: 'JD41', teks: 'Meronce manik-manik dan menyusun balok dengan ketelitian' },
+              { ckId: 'JD42', teks: 'Membentuk berbagai objek menggunakan plastisin atau tanah liat' },
+              { ckId: 'JD43', teks: 'Mewarnai gambar dengan rapi dan tidak keluar garis' },
+              { ckId: 'JD44', teks: 'Mengancingkan baju, membuka resleting, dan mengikat tali sepatu' }
+            ]
+          }
+        ],
+        SAINS: [
+          {
+            pilarKode: 'SN_01',
+            pilarNama: '1. Menyimak & Memahami Informasi (Literasi)',
+            indikator: [
+              { ckId: 'SN1', teks: 'Menyimak cerita yang dibacakan guru dengan penuh perhatian' },
+              { ckId: 'SN2', teks: 'Memahami dan melaksanakan 2–3 perintah secara berurutan' },
+              { ckId: 'SN3', teks: 'Menjawab pertanyaan sederhana terkait isi cerita atau peristiwa' },
+              { ckId: 'SN4', teks: 'Mengidentifikasi tokoh dan kejadian utama dalam cerita bergambar' },
+              { ckId: 'SN5', teks: 'Menunjukkan minat tinggi terhadap buku cerita dan bahan bacaan' },
+              { ckId: 'SN6', teks: 'Memegang buku dengan benar dan membalik halaman satu per satu' },
+              { ckId: 'SN7', teks: 'Memahami makna tanda atau simbol sederhana di lingkungan sekitar' }
+            ]
+          },
+          {
+            pilarKode: 'SN_02',
+            pilarNama: '2. Berbicara, Bercerita & Keaksaraan Awal',
+            indikator: [
+              { ckId: 'SN8', teks: 'Mengungkapkan ide, perasaan, dan pengalaman dengan kalimat lengkap' },
+              { ckId: 'SN9', teks: 'Menceritakan kembali isi cerita dengan bahasa sendiri' },
+              { ckId: 'SN10', teks: 'Mengenal bunyi huruf awal dari nama benda atau nama sendiri' },
+              { ckId: 'SN11', teks: 'Mengenal simbol huruf vokal dan konsonan melalui permainan' },
+              { ckId: 'SN12', teks: 'Menghubungkan gambar dengan tulisan atau kata sederhana' },
+              { ckId: 'SN13', teks: 'Meniru tulisan huruf atau menulis nama panggilan sendiri' },
+              { ckId: 'SN14', teks: 'Menggunakan kosakata baru dalam percakapan sehari-hari' }
+            ]
+          },
+          {
+            pilarKode: 'SN_03',
+            pilarNama: '3. Konsep Bilangan & Operasi Matematika Awal',
+            indikator: [
+              { ckId: 'SN15', teks: 'Membilang banyak benda 1 sampai 10 atau lebih secara berurutan' },
+              { ckId: 'SN16', teks: 'Menghubungkan lambang bilangan dengan jumlah benda yang sesuai' },
+              { ckId: 'SN17', teks: 'Membandingkan kumpulan benda (lebih banyak, lebih sedikit, sama banyak)' },
+              { ckId: 'SN18', teks: 'Melakukan penjumlahan dan pengurangan sederhana menggunakan benda konkret' },
+              { ckId: 'SN19', teks: 'Mengenal konsep urutan (pertama, kedua, ketiga, terakhir)' },
+              { ckId: 'SN20', teks: 'Mengenal konsep waktu sederhana (pagi, siang, malam, hari ini, besok)' },
+              { ckId: 'SN21', teks: 'Mengenal konsep mata uang dan kegiatan jual beli sederhana' }
+            ]
+          },
+          {
+            pilarKode: 'SN_04',
+            pilarNama: '4. Geometri, Pola, Pengukuran & Klasifikasi',
+            indikator: [
+              { ckId: 'SN22', teks: 'Mengenal dan menyebutkan bentuk geometri (lingkaran, segitiga, persegi)' },
+              { ckId: 'SN23', teks: 'Mengelompokkan benda berdasarkan warna, bentuk, ukuran, atau fungsi' },
+              { ckId: 'SN24', teks: 'Mengenali dan melanjutkan pola berulang (AB-AB, ABC-ABC)' },
+              { ckId: 'SN25', teks: 'Mengurutkan benda dari yang terkecil hingga terbesar atau terpanjang' },
+              { ckId: 'SN26', teks: 'Mengukur panjang, berat, atau volume menggunakan alat ukur tidak baku' },
+              { ckId: 'SN27', teks: 'Memahami konsep posisi ruang (atas, bawah, depan, belakang, dalam, luar)' },
+              { ckId: 'SN28', teks: 'Menyusun kepingan puzzle menjadi bentuk yang utuh' }
+            ]
+          },
+          {
+            pilarKode: 'SN_05',
+            pilarNama: '5. Eksplorasi Sains & Fenomena Alam',
+            indikator: [
+              { ckId: 'SN29', teks: 'Menunjukkan rasa ingin tahu dengan mengamati dan bertanya tentang alam' },
+              { ckId: 'SN30', teks: 'Mengenal ciri-ciri makhluk hidup (manusia, hewan, tumbuhan) dan kebutuhannya' },
+              { ckId: 'SN31', teks: 'Mengamati perubahan benda dan gejala alam (hujan, pelangi, siang-malam)' },
+              { ckId: 'SN32', teks: 'Melakukan percobaan sains sederhana (tenggelam-terapung, pencampuran warna)' },
+              { ckId: 'SN33', teks: 'Menceritakan hasil pengamatan atau percobaan sederhana' },
+              { ckId: 'SN34', teks: 'Mengenal sumber daya alam (air, tanah, udara, matahari) dan manfaatnya' },
+              { ckId: 'SN35', teks: 'Memahami hubungan sebab-akibat sederhana dalam peristiwa sehari-hari' }
+            ]
+          },
+          {
+            pilarKode: 'SN_06',
+            pilarNama: '6. Teknologi Sederhana & Rekayasa (Engineering)',
+            indikator: [
+              { ckId: 'SN36', teks: 'Mengenal dan menggunakan peralatan teknologi sederhana di sekitar dengan aman' },
+              { ckId: 'SN37', teks: 'Merancang dan membangun konstruksi (menara, jembatan, rumah) dari balok/bahan alam' },
+              { ckId: 'SN38', teks: 'Memecahkan masalah saat bangunan atau karya yang dibuat roboh/gagal' },
+              { ckId: 'SN39', teks: 'Memanfaatkan bahan bekas (loose parts) menjadi mainan atau alat berguna' },
+              { ckId: 'SN40', teks: 'Menjelaskan cara kerja alat atau karya yang dibuatnya sendiri' },
+              { ckId: 'SN41', teks: 'Menggunakan alat bantu kerja (gunting, lem, penggaris, timbangan) secara tepat' }
+            ]
+          },
+          {
+            pilarKode: 'SN_07',
+            pilarNama: '7. Ekspresi & Apresiasi Seni',
+            indikator: [
+              { ckId: 'SN42', teks: 'Menyanyikan berbagai lagu anak sesuai irama dan nada' },
+              { ckId: 'SN43', teks: 'Memainkan alat musik ritmis sederhana mengikuti ketukan' },
+              { ckId: 'SN44', teks: 'Berekspresi melalui gerak dan tari sesuai iringan musik' },
+              { ckId: 'SN45', teks: 'Menggambar dan melukis bebas untuk mengungkapkan imajinasi' },
+              { ckId: 'SN46', teks: 'Membuat karya kriya dari berbagai media (kertas, daun, ranting, biji-bijian)' },
+              { ckId: 'SN47', teks: 'Bermain peran (sosiodrama) sesuai tokoh yang dimainkan' },
+              { ckId: 'SN48', teks: 'Menghargai dan menikmati karya seni milik diri sendiri maupun teman' }
+            ]
+          }
+        ]
+      }
     };
 
     // ============================================================================
-    // 2. INDEXEDDB ENGINE & CLOUD SYNC BRIDGE
+    // 2. INDEXEDDB WRAPPER + AUTO SYNC FIREBASE
     // ============================================================================
     function initDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = (e) => {
-          const database = e.target.result;
+          const db = e.target.result;
           const stores = [
-            'schools', 'periods', 'school_profile', 'students', 'attendance',
-            'tp_iktp', 'p5_reference', 'assessments_cp', 'checklists',
-            'pilar_master', 'pilar_assessments', 'projects',
-            'project_assessments', 'narratives_reports', 'app_meta'
+            'schools',
+            'periods',
+            'school_profile',
+            'students',
+            'attendance',
+            'tp_iktp',
+            'assessments_cp',
+            'checklists',
+            'pilar_master',
+            'pilar_assessments',
+            'narratives_reports',
+            'app_meta'
           ];
           stores.forEach(st => {
-            if (!database.objectStoreNames.contains(st)) {
-              database.createObjectStore(st, { keyPath: 'id' });
+            if (!db.objectStoreNames.contains(st)) {
+              db.createObjectStore(st, { keyPath: 'id' });
             }
           });
         };
         req.onsuccess = (e) => {
-          db = e.target.result;
-          resolve(db);
+          dbInstance = e.target.result;
+          resolve(dbInstance);
         };
         req.onerror = (e) => reject(e.target.error);
       });
@@ -1586,27 +1586,29 @@
 
     function dbPutRawLocal(storeName, obj) {
       return new Promise((resolve, reject) => {
-        if (!db || !db.objectStoreNames.contains(storeName)) return resolve(obj);
-        const tx = db.transaction(storeName, 'readwrite');
-        tx.objectStore(storeName).put(obj);
-        tx.oncomplete = () => resolve(obj);
-        tx.onerror = (e) => reject(e.target.error);
+        if (!dbInstance) return resolve(obj);
+        const tx = dbInstance.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.put(obj);
+        req.onsuccess = () => resolve(obj);
+        req.onerror = (e) => reject(e.target.error);
       });
     }
 
     async function dbPut(storeName, obj) {
-      const res = await dbPutRawLocal(storeName, obj);
-      if (window.CloudSync && window.CloudSync.ready) {
-        await window.CloudSync.pushDoc(storeName, obj);
+      await dbPutRawLocal(storeName, obj);
+      if (window.CloudSync && typeof window.CloudSync.pushDoc === 'function') {
+        window.CloudSync.pushDoc(storeName, obj);
       }
-      return res;
+      return obj;
     }
 
     function dbGetAll(storeName) {
       return new Promise((resolve, reject) => {
-        if (!db || !db.objectStoreNames.contains(storeName)) return resolve([]);
-        const tx = db.transaction(storeName, 'readonly');
-        const req = tx.objectStore(storeName).getAll();
+        if (!dbInstance) return resolve([]);
+        const tx = dbInstance.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.getAll();
         req.onsuccess = () => resolve(req.result || []);
         req.onerror = (e) => reject(e.target.error);
       });
@@ -1614,9 +1616,10 @@
 
     function dbGetById(storeName, id) {
       return new Promise((resolve, reject) => {
-        if (!db || !db.objectStoreNames.contains(storeName)) return resolve(null);
-        const tx = db.transaction(storeName, 'readonly');
-        const req = tx.objectStore(storeName).get(id);
+        if (!dbInstance || !id) return resolve(null);
+        const tx = dbInstance.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.get(id);
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = (e) => reject(e.target.error);
       });
@@ -1624,214 +1627,169 @@
 
     async function dbDelete(storeName, id) {
       await new Promise((resolve, reject) => {
-        if (!db || !db.objectStoreNames.contains(storeName)) return resolve();
-        const tx = db.transaction(storeName, 'readwrite');
-        tx.objectStore(storeName).delete(id);
-        tx.oncomplete = () => resolve();
-        tx.onerror = (e) => reject(e.target.error);
+        if (!dbInstance) return resolve();
+        const tx = dbInstance.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = (e) => reject(e.target.error);
       });
-      if (window.CloudSync) {
+      if (window.CloudSync && typeof window.CloudSync.removeDoc === 'function') {
         await window.CloudSync.removeDoc(storeName, id);
       }
-    }
-
-    function getScopedPeriodKey() {
-      const schId = AppState.activeSchoolId || 'SCH_DEFAULT';
-      const clsId = AppState.activeClassId || 'CLS_DEFAULT';
-      const perId = AppState.activePeriodId || '2025-2026_GANJIL';
-      return `${schId}__${clsId}__${perId}`;
     }
 
     window.onCloudDataUpdated = async function (storeName) {
       if (storeName === 'schools') {
         AppState.schools = await dbGetAll('schools');
-        if (document.getElementById('loginOverlay') && !document.getElementById('loginOverlay').classList.contains('d-none')) {
-          populateLoginSchoolDropdown();
-        }
+        populateLoginSchoolDropdown();
+      } else if (storeName === 'periods') {
+        AppState.periods = await dbGetAll('periods');
+        renderPeriodSelector();
       } else if (AppState.activeSchoolId && AppState.activeClassId) {
         await loadActivePeriodData();
-        renderCurrentModule();
+        if (AppState.currentModule === 'dashboard') {
+          renderCurrentModule();
+        }
       }
     };
 
     // ============================================================================
-    // 3. SEED DATA AWAL & MANAJEMEN PERIODE / MULTI-SEKOLAH
+    // 3. ISOLASI DATA PER SEKOLAH, KELAS & PERIODE AKTIF
     // ============================================================================
-    async function ensureInitialSeed() {
-      let periods = await dbGetAll('periods');
-      if (periods.length === 0) {
-        const defaultPeriods = [
-          { id: '2025-2026_GANJIL', tahunPelajaran: '2025/2026', semester: 'Ganjil', isActive: true },
-          { id: '2025-2026_GENAP', tahunPelajaran: '2025/2026', semester: 'Genap', isActive: false }
-        ];
-        for (const p of defaultPeriods) await dbPutRawLocal('periods', p);
-        periods = defaultPeriods;
-      }
-      AppState.periods = periods;
+    function getScopedPeriodKey() {
+      const sch = AppState.activeSchoolId || 'DEFAULT_SCH';
+      const cls = AppState.activeClassId || 'DEFAULT_CLS';
+      const per = AppState.activePeriodId || '2025_2026_GANJIL';
+      return `${sch}__${cls}__${per}`;
+    }
 
+    async function ensureInitialSeed() {
       let schools = await dbGetAll('schools');
       if (schools.length === 0) {
-        const defaultSchools = [
-          {
-            id: 'SCH_KAMLA_01',
-            npsn: '69800001',
-            namaSekolah: 'TK / KB NEGERI PEMBINA KAMPUNG LAUT',
-            pin: '123456',
-            kecamatan: 'Kampung Laut',
-            kabupaten: 'Cilacap',
-            provinsi: 'Jawa Tengah',
-            classes: [
-              { classId: 'KELOMPOK_A', className: 'Kelompok A (Usia 4-5 Tahun)', guruName: 'Guru Kelompok A' },
-              { classId: 'KELOMPOK_B', className: 'Kelompok B (Usia 5-6 Tahun)', guruName: 'Guru Kelompok B' }
-            ]
-          },
-          {
-            id: 'SCH_KAMLA_02',
-            npsn: '69800002',
-            namaSekolah: 'KB TUNAS HARAPAN UJUNG GAGAK',
-            pin: '123456',
-            kecamatan: 'Kampung Laut',
-            kabupaten: 'Cilacap',
-            provinsi: 'Jawa Tengah',
-            classes: [
-              { classId: 'KB_1', className: 'Kelompok Bermain (3-4 Tahun)', guruName: 'Bunda PAUD' },
-              { classId: 'KELOMPOK_A', className: 'Kelompok A (4-5 Tahun)', guruName: 'Guru Kelompok A' }
-            ]
-          }
-        ];
-        for (const s of defaultSchools) await dbPutRawLocal('schools', s);
-        schools = defaultSchools;
+        const defaultSchool = {
+          id: 'SCH_KAMLA_01',
+          npsn: '69855956',
+          namaSekolah: 'TK / KB NEGERI PEMBINA KAMPUNG LAUT',
+          pin: '123456',
+          kecamatan: 'Kampung Laut',
+          kabupaten: 'Cilacap',
+          provinsi: 'Jawa Tengah',
+          classes: [
+            { classId: 'KELOMPOK_A', className: 'Kelompok A (Usia 4-5 Tahun)', guruName: 'Guru Kelompok A' },
+            { classId: 'KELOMPOK_B', className: 'Kelompok B (Usia 5-6 Tahun)', guruName: 'Guru Kelompok B' }
+          ]
+        };
+        await dbPutRawLocal('schools', defaultSchool);
+        schools = [defaultSchool];
       }
       AppState.schools = schools;
 
-      const metaAdmin = await dbGetById('app_meta', 'ADMIN_KEC_PASS');
-      if (!metaAdmin) {
+      let periods = await dbGetAll('periods');
+      if (periods.length === 0) {
+        const defaultPeriod = {
+          id: '2025_2026_GANJIL',
+          tahunPelajaran: '2025/2026',
+          semester: 'Ganjil'
+        };
+        await dbPutRawLocal('periods', defaultPeriod);
+        periods = [defaultPeriod];
+      }
+      AppState.periods = periods;
+      if (!AppState.periods.some(p => p.id === AppState.activePeriodId)) {
+        AppState.activePeriodId = AppState.periods[0].id;
+        localStorage.setItem('paud_active_period_id', AppState.activePeriodId);
+      }
+
+      const adminMeta = await dbGetById('app_meta', 'ADMIN_KEC_PASS');
+      if (!adminMeta) {
         await dbPutRawLocal('app_meta', { id: 'ADMIN_KEC_PASS', value: 'admin123456' });
       }
     }
 
     async function loadActivePeriodData() {
-      AppState.schools = await dbGetAll('schools');
-      AppState.periods = await dbGetAll('periods');
-
-      const periodSelect = document.getElementById('activePeriodSelect');
-      if (periodSelect) {
-        periodSelect.innerHTML = AppState.periods.map(p =>
-          `<option value="${p.id}" ${p.id === AppState.activePeriodId ? 'selected' : ''}>${p.tahunPelajaran} • Sem. ${p.semester}</option>`
-        ).join('');
-      }
-
-      const activeSch = AppState.schools.find(s => s.id === AppState.activeSchoolId) || AppState.schools[0];
-      if (!activeSch) return;
-      AppState.activeSchoolId = activeSch.id;
-      const activeCls = (activeSch.classes || []).find(c => c.classId === AppState.activeClassId) || (activeSch.classes || [])[0] || { classId: 'KELOMPOK_A', className: 'Kelompok A', guruName: 'Guru Kelas' };
-      AppState.activeClassId = activeCls.classId;
-
+      renderPeriodSelector();
       const scopedKey = getScopedPeriodKey();
-      let schProfile = await dbGetById('school_profile', scopedKey);
-      if (!schProfile) {
-        schProfile = {
+      const schObj = AppState.schools.find(s => s.id === AppState.activeSchoolId) || AppState.schools[0];
+      const clsObj = schObj?.classes?.find(c => c.classId === AppState.activeClassId) || schObj?.classes?.[0];
+
+      let profile = await dbGetById('school_profile', scopedKey);
+      if (!profile && schObj) {
+        profile = {
           id: scopedKey,
           periodId: scopedKey,
-          schoolId: activeSch.id,
-          classId: activeCls.classId,
-          npsn: activeSch.npsn || '',
-          namaSekolah: activeSch.namaSekolah || '',
+          npsn: schObj.npsn || '',
+          namaSekolah: schObj.namaSekolah || '',
           namaKepsek: '',
           nipKepsek: '',
-          kelompok: activeCls.className || '',
-          namaGuru: activeCls.guruName || '',
+          kelompok: clsObj?.className || '',
+          namaGuru: clsObj?.guruName || '',
           nipGuru: '',
           tanggalLaporan: '',
           alamat: '',
           desa: '',
-          kecamatan: activeSch.kecamatan || 'Kampung Laut',
-          kabupaten: activeSch.kabupaten || 'Cilacap',
-          provinsi: activeSch.provinsi || 'Jawa Tengah'
+          kecamatan: schObj.kecamatan || 'Kampung Laut',
+          kabupaten: schObj.kabupaten || 'Cilacap',
+          provinsi: schObj.provinsi || 'Jawa Tengah'
         };
-        await dbPutRawLocal('school_profile', schProfile);
+        await dbPutRawLocal('school_profile', profile);
       }
-      AppState.school = schProfile;
+      AppState.school = profile;
 
-      const headerNameEl = document.getElementById('headerSchoolName');
-      if (headerNameEl) headerNameEl.textContent = `${schProfile.namaSekolah} • ${schProfile.kelompok || activeCls.className}`;
-      const guruBadgeEl = document.getElementById('sidebarGuruBadge');
-      if (guruBadgeEl) guruBadgeEl.textContent = schProfile.namaGuru || activeCls.guruName || 'Guru Kelas';
-      const codeBadgeEl = document.getElementById('sidebarSchoolCodeBadge');
-      if (codeBadgeEl) codeBadgeEl.textContent = schProfile.kelompok || activeCls.classId;
+      const headerEl = document.getElementById('headerSchoolName');
+      if (headerEl && profile) {
+        headerEl.textContent = `${profile.namaSekolah} • ${profile.kelompok}`;
+      }
+      const guruBadge = document.getElementById('sidebarGuruBadge');
+      if (guruBadge && profile) {
+        guruBadge.textContent = profile.namaGuru || clsObj?.guruName || 'Guru Kelas';
+      }
+      const codeBadge = document.getElementById('sidebarSchoolCodeBadge');
+      if (codeBadge && profile) {
+        codeBadge.textContent = profile.kelompok || 'Kelas Aktif';
+      }
 
       const allStudents = await dbGetAll('students');
       AppState.students = allStudents
-        .filter(s => s.periodId === scopedKey)
-        .sort((a, b) => (Number(a.noUrut) || 0) - (Number(b.noUrut) || 0));
+        .filter(s => s.periodId === scopedKey && s.isActive !== false)
+        .sort((a, b) => (a.noUrut || 0) - (b.noUrut || 0));
 
-      const allAtt = await dbGetAll('attendance');
+      const allAttendance = await dbGetAll('attendance');
       AppState.attendanceMap = {};
-      allAtt.filter(a => a.periodId === scopedKey).forEach(a => { AppState.attendanceMap[a.id] = a; });
+      allAttendance.filter(a => a.periodId === scopedKey).forEach(a => {
+        AppState.attendanceMap[a.id] = a;
+      });
 
-      const allTp = await dbGetAll('tp_iktp');
-      let periodTps = allTp.filter(t => t.periodId === scopedKey).sort((a, b) => (Number(a.urutan) || 0) - (Number(b.urutan) || 0));
-      const tpSeedFlagKey = `TP_SEEDED_${scopedKey}`;
-      const alreadySeededTp = await dbGetById('app_meta', tpSeedFlagKey);
-
-      if (periodTps.length === 0 && !alreadySeededTp) {
-        const seedTps = [
-          {
-            id: `TP_${scopedKey}_1`,
-            periodId: scopedKey,
-            elemen: 'AGAMA',
-            kodeTP: '1.1',
-            urutan: 1,
-            deskripsiTP: 'Anak mengenal dan mempraktikkan ajaran pokok sesuai agama dan kepercayaannya.',
-            iktpList: [
-              { iktpId: `IK_${scopedKey}_1_1`, kodeIKTP: 'IKTP 1', deskripsiIKTP: 'Anak terbiasa membaca doa sebelum dan sesudah melakukan kegiatan.' },
-              { iktpId: `IK_${scopedKey}_1_2`, kodeIKTP: 'IKTP 2', deskripsiIKTP: 'Anak mengenal dan mempraktikkan ibadah sehari-hari sesuai tuntunan agamanya.' }
-            ]
-          },
-          {
-            id: `TP_${scopedKey}_2`,
-            periodId: scopedKey,
-            elemen: 'JATI_DIRI',
-            kodeTP: '2.1',
-            urutan: 2,
-            deskripsiTP: 'Anak mengenali, mengekspresikan, dan mengelola emosi diri serta membangun hubungan sosial secara sehat.',
-            iktpList: [
-              { iktpId: `IK_${scopedKey}_2_1`, kodeIKTP: 'IKTP 1', deskripsiIKTP: 'Anak mampu mengenali dan mengungkapkan perasaan yang dialaminya dengan wajar.' },
-              { iktpId: `IK_${scopedKey}_2_2`, kodeIKTP: 'IKTP 2', deskripsiIKTP: 'Anak mampu bekerja sama dan berbagi dengan teman saat bermain.' }
-            ]
-          },
-          {
-            id: `TP_${scopedKey}_3`,
-            periodId: scopedKey,
-            elemen: 'SAINS',
-            kodeTP: '3.1',
-            urutan: 3,
-            deskripsiTP: 'Anak menunjukkan kemampuan awal literasi, pramatematika, dan eksplorasi sains di lingkungan sekitar.',
-            iktpList: [
-              { iktpId: `IK_${scopedKey}_3_1`, kodeIKTP: 'IKTP 1', deskripsiIKTP: 'Anak mampu menceritakan kembali informasi sederhana dari cerita atau gambar.' },
-              { iktpId: `IK_${scopedKey}_3_2`, kodeIKTP: 'IKTP 2', deskripsiIKTP: 'Anak mampu membilang dan mengelompokkan benda berdasarkan warna, bentuk, atau ukuran.' }
-            ]
-          }
-        ];
-        for (const tp of seedTps) await dbPutRawLocal('tp_iktp', tp);
-        await dbPutRawLocal('app_meta', { id: tpSeedFlagKey, value: true });
-        periodTps = seedTps;
-      } else if (periodTps.length > 0 && !alreadySeededTp) {
-        await dbPutRawLocal('app_meta', { id: tpSeedFlagKey, value: true });
-      }
-      AppState.tpList = periodTps;
+      const allTps = await dbGetAll('tp_iktp');
+      AppState.tpList = allTps
+        .filter(t => t.periodId === scopedKey)
+        .sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
 
       const allCp = await dbGetAll('assessments_cp');
       AppState.assessmentsCpMap = {};
-      allCp.filter(c => c.periodId === scopedKey).forEach(c => { AppState.assessmentsCpMap[c.id] = c; });
+      allCp.filter(c => c.periodId === scopedKey).forEach(c => {
+        AppState.assessmentsCpMap[c.id] = c;
+      });
 
       const allCk = await dbGetAll('checklists');
       AppState.checklistsMap = {};
-      allCk.filter(c => c.periodId === scopedKey).forEach(c => { AppState.checklistsMap[c.id] = c; });
+      allCk.filter(c => c.periodId === scopedKey).forEach(c => {
+        AppState.checklistsMap[c.id] = c;
+      });
 
       const allNar = await dbGetAll('narratives_reports');
       AppState.narrativesMap = {};
-      allNar.filter(n => n.periodId === scopedKey).forEach(n => { AppState.narrativesMap[n.id] = n; });
+      allNar.filter(n => n.periodId === scopedKey).forEach(n => {
+        AppState.narrativesMap[n.id] = n;
+      });
+    }
+
+    function renderPeriodSelector() {
+      const sel = document.getElementById('activePeriodSelect');
+      if (!sel) return;
+      sel.innerHTML = AppState.periods.map(p =>
+        `<option value="${p.id}" ${p.id === AppState.activePeriodId ? 'selected' : ''}>${p.tahunPelajaran} • Sem. ${p.semester}</option>`
+      ).join('');
     }
 
     async function switchActivePeriod(newPeriodId) {
@@ -1839,7 +1797,7 @@
       localStorage.setItem('paud_active_period_id', newPeriodId);
       await loadActivePeriodData();
       renderCurrentModule();
-      showToast('Periode semester aktif berhasil diganti.', 'info');
+      showToast('Periode aktif berhasil diganti.', 'info');
     }
 
     function openNewPeriodModal() {
@@ -1849,113 +1807,99 @@
     async function createNewPeriod() {
       const tp = document.getElementById('newTahunPelajaran').value.trim();
       const sem = document.getElementById('newSemester').value;
-      if (!tp) return showToast('Tahun Pelajaran wajib diisi.', 'warning');
-      const newId = `${tp.replace(/\//g, '-')}_${sem.toUpperCase()}`;
-      const existing = AppState.periods.find(p => p.id === newId);
-      if (!existing) {
-        await dbPut('periods', { id: newId, tahunPelajaran: tp, semester: sem, isActive: true });
-      }
-      const copyMaster = document.getElementById('copyMasterFromCurrent')?.checked;
-      const oldScopedKey = getScopedPeriodKey();
-      const oldStudents = [...AppState.students];
-      const oldTps = [...AppState.tpList];
-      const oldSchool = { ...AppState.school };
+      const copyMaster = document.getElementById('copyMasterFromCurrent').checked;
+      if (!tp) return showToast('Tahun pelajaran wajib diisi.', 'warning');
 
+      const newId = `${tp.replace(/[^0-9]/g, '_')}_${sem.toUpperCase()}`;
+      if (!AppState.periods.some(p => p.id === newId)) {
+        const periodObj = { id: newId, tahunPelajaran: tp, semester: sem };
+        await dbPut('periods', periodObj);
+        AppState.periods.push(periodObj);
+      }
+
+      const oldScopedKey = getScopedPeriodKey();
       AppState.activePeriodId = newId;
       localStorage.setItem('paud_active_period_id', newId);
       const newScopedKey = getScopedPeriodKey();
 
       if (copyMaster && oldScopedKey !== newScopedKey) {
-        await dbPut('school_profile', { ...oldSchool, id: newScopedKey, periodId: newScopedKey });
-        for (const s of oldStudents) {
-          await dbPut('students', { ...s, id: `STD_${Date.now()}_${s.noUrut}`, periodId: newScopedKey });
+        const oldProf = await dbGetById('school_profile', oldScopedKey);
+        if (oldProf) {
+          await dbPut('school_profile', { ...oldProf, id: newScopedKey, periodId: newScopedKey });
         }
-        for (const t of oldTps) {
-          await dbPut('tp_iktp', { ...t, id: `TP_${Date.now()}_${t.urutan}`, periodId: newScopedKey });
+        const allSt = await dbGetAll('students');
+        for (const st of allSt.filter(s => s.periodId === oldScopedKey)) {
+          await dbPut('students', { ...st, id: `STD_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, periodId: newScopedKey });
+        }
+        const allTp = await dbGetAll('tp_iktp');
+        for (const t of allTp.filter(x => x.periodId === oldScopedKey)) {
+          await dbPut('tp_iktp', { ...t, id: `TP_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, periodId: newScopedKey });
         }
       }
 
       bootstrap.Modal.getInstance(document.getElementById('newPeriodModal'))?.hide();
       await loadActivePeriodData();
       renderCurrentModule();
-      showToast(`Periode ${tp} (${sem}) berhasil dibuat & diaktifkan!`, 'success');
+      showToast(`Periode ${tp} Semester ${sem} aktif!`, 'success');
     }
 
     // ============================================================================
     // 4. PORTAL LOGIN MULTI-SEKOLAH & PANEL ADMIN KECAMATAN
     // ============================================================================
     function switchLoginTab(tab) {
-      const btnSchool = document.getElementById('tabBtnLoginSchool');
-      const btnAdmin = document.getElementById('tabBtnAdminKec');
-      const formSchool = document.getElementById('loginSchoolForm');
-      const formAdmin = document.getElementById('adminKecLoginForm');
-      if (!btnSchool || !btnAdmin || !formSchool || !formAdmin) return;
-
-      if (tab === 'admin') {
-        btnSchool.classList.remove('active');
-        btnAdmin.classList.add('active');
-        formSchool.classList.add('d-none');
-        formAdmin.classList.remove('d-none');
-      } else {
-        btnAdmin.classList.remove('active');
-        btnSchool.classList.add('active');
-        formAdmin.classList.add('d-none');
-        formSchool.classList.remove('d-none');
-      }
+      const isLogin = tab === 'login';
+      document.getElementById('tabBtnLoginSchool')?.classList.toggle('active', isLogin);
+      document.getElementById('tabBtnAdminKec')?.classList.toggle('active', !isLogin);
+      document.getElementById('loginSchoolForm')?.classList.toggle('d-none', !isLogin);
+      document.getElementById('adminKecLoginForm')?.classList.toggle('d-none', isLogin);
     }
 
     function populateLoginSchoolDropdown() {
-      const selSch = document.getElementById('login_schoolId');
-      if (!selSch) return;
-      selSch.innerHTML = AppState.schools.map(s =>
+      const schSel = document.getElementById('login_schoolId');
+      if (!schSel) return;
+      schSel.innerHTML = AppState.schools.map(s =>
         `<option value="${s.id}" ${s.id === AppState.activeSchoolId ? 'selected' : ''}>${s.namaSekolah} ${s.npsn ? `(NPSN: ${s.npsn})` : ''}</option>`
       ).join('');
       onLoginSchoolChange();
     }
 
     function onLoginSchoolChange() {
-      const selSch = document.getElementById('login_schoolId');
-      const selCls = document.getElementById('login_classId');
-      if (!selSch || !selCls) return;
-      const sch = AppState.schools.find(s => s.id === selSch.value) || AppState.schools[0];
-      const classes = sch?.classes?.length ? sch.classes : [{ classId: 'KELOMPOK_A', className: 'Kelompok A', guruName: 'Guru Kelas' }];
-      selCls.innerHTML = classes.map(c =>
-        `<option value="${c.classId}" ${c.classId === AppState.activeClassId ? 'selected' : ''}>${c.className} — ${c.guruName || 'Guru Pengampu'}</option>`
+      const schId = document.getElementById('login_schoolId')?.value;
+      const clsSel = document.getElementById('login_classId');
+      if (!clsSel) return;
+      const sch = AppState.schools.find(s => s.id === schId) || AppState.schools[0];
+      const classes = sch?.classes || [];
+      clsSel.innerHTML = classes.map(c =>
+        `<option value="${c.classId}" ${c.classId === AppState.activeClassId ? 'selected' : ''}>${c.className} — ${c.guruName || 'Guru Kelas'}</option>`
       ).join('');
     }
 
     function showLoginOverlay() {
       populateLoginSchoolDropdown();
-      switchLoginTab('login');
-      const overlay = document.getElementById('loginOverlay');
-      if (overlay) overlay.classList.remove('d-none');
+      document.getElementById('loginOverlay')?.classList.remove('d-none');
     }
 
     async function handleSchoolLogin(event) {
-      if (event) event.preventDefault();
-      const schId = document.getElementById('login_schoolId')?.value;
-      const pinInput = document.getElementById('login_pin')?.value.trim();
-      const clsId = document.getElementById('login_classId')?.value;
+      event.preventDefault();
+      const schId = document.getElementById('login_schoolId').value;
+      const pin = document.getElementById('login_pin').value.trim();
+      const clsId = document.getElementById('login_classId').value;
 
       const sch = AppState.schools.find(s => s.id === schId);
-      if (!sch) return showToast('Silakan pilih satuan PAUD terlebih dahulu.', 'warning');
-      if ((sch.pin || '123456') !== pinInput) {
-        return showToast('PIN / Kata Sandi Sekolah tidak sesuai! (Default: 123456)', 'danger');
+      if (!sch) return showToast('Silakan pilih Satuan PAUD terlebih dahulu.', 'warning');
+      if ((sch.pin || '123456') !== pin) {
+        return showToast('PIN / Kata Sandi Sekolah tidak sesuai!', 'danger');
       }
 
-      AppState.activeSchoolId = sch.id;
-      AppState.activeClassId = clsId || (sch.classes?.[0]?.classId || 'KELOMPOK_A');
-      localStorage.setItem('paud_active_school_id', AppState.activeSchoolId);
-      localStorage.setItem('paud_active_class_id', AppState.activeClassId);
+      AppState.activeSchoolId = schId;
+      AppState.activeClassId = clsId;
+      localStorage.setItem('paud_active_school_id', schId);
+      localStorage.setItem('paud_active_class_id', clsId);
 
-      const overlay = document.getElementById('loginOverlay');
-      if (overlay) overlay.classList.add('d-none');
-      const pinField = document.getElementById('login_pin');
-      if (pinField) pinField.value = '';
-
+      document.getElementById('loginOverlay')?.classList.add('d-none');
       await loadActivePeriodData();
       renderCurrentModule();
-      showToast(`Selamat datang di ${sch.namaSekolah}!`, 'success');
+      showToast(`Selamat datang di ruang kerja ${sch.namaSekolah}!`, 'success');
     }
 
     function logoutSchool() {
@@ -1982,70 +1926,392 @@
       const body = document.getElementById('kecamatanMonitorBody');
       if (!body) return;
       body.innerHTML = `
-        <div class="card-modern p-3 mb-3 bg-light">
-          <h6 class="fw-bold mb-2"><i class="bi bi-plus-circle-fill text-primary me-1"></i> Daftarkan Satuan PAUD Baru di Kecamatan</h6>
+        <div class="card bg-light border-0 p-3 mb-4 rounded-3">
+          <h6 class="fw-bold text-primary mb-2"><i class="bi bi-plus-circle-fill me-1"></i> Daftarkan Satuan PAUD Baru</h6>
           <div class="row g-2">
-            <div class="col-md-3">
-              <input type="text" id="newSch_npsn" class="form-control form-control-sm" placeholder="NPSN (Opsional)" />
-            </div>
-            <div class="col-md-5">
-              <input type="text" id="newSch_nama" class="form-control form-control-sm" placeholder="Nama Satuan PAUD / TK / KB *" />
-            </div>
-            <div class="col-md-2">
-              <input type="text" id="newSch_pin" class="form-control form-control-sm" value="123456" placeholder="PIN Sekolah *" />
-            </div>
-            <div class="col-md-2 d-grid">
-              <button type="button" class="btn btn-primary btn-sm fw-semibold" onclick="adminAddSchool()">Tambah Lembaga</button>
-            </div>
+            <div class="col-md-5"><input type="text" id="newSch_nama" class="form-control form-control-sm" placeholder="Nama Satuan PAUD / TK / KB *" /></div>
+            <div class="col-md-3"><input type="text" id="newSch_npsn" class="form-control form-control-sm" placeholder="NPSN" /></div>
+            <div class="col-md-2"><input type="text" id="newSch_pin" class="form-control form-control-sm" value="123456" placeholder="PIN Sekolah" /></div>
+            <div class="col-md-2 d-grid"><button type="button" class="btn btn-primary btn-sm fw-semibold" onclick="adminAddSchool()">Tambah PAUD</button></div>
           </div>
         </div>
 
-        <div class="table-responsive">
-          <table class="table table-bordered table-sm align-middle small mb-0">
-            <thead class="table-dark">
-              <tr>
-                <th class="text-center" style="width:45px;">No</th>
-                <th>Nama Satuan PAUD & NPSN</th>
-                <th style="width:120px;">PIN Masuk</th>
-                <th>Daftar Rombel / Kelas & Guru Pengampu</th>
-                <th class="text-center" style="width:90px;">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${AppState.schools.map((sch, idx) => `
-                <tr>
-                  <td class="text-center">${idx + 1}</td>
-                  <td>
-                    <div class="fw-bold">${sch.namaSekolah}</div>
-                    <div class="text-muted">NPSN: ${sch.npsn || '-'}</div>
-                  </td>
-                  <td>
-                    <input type="text" class="form-control form-control-sm text-center fw-bold" value="${sch.pin || '123456'}"
-                           onchange="adminUpdateSchoolPin('${sch.id}', this.value)" />
-                  </td>
-                  <td>
-                    <div class="d-flex flex-column gap-1 mb-1">
-                      ${(sch.classes || []).map(c => `
-                        <div class="d-flex align-items-center justify-content-between bg-light px-2 py-1 rounded border">
-                          <span><strong>${c.className}</strong> — ${c.guruName || 'Guru'}</span>
-                          <button type="button" class="btn btn-link text-danger p-0 ms-2" title="Hapus Kelas" onclick="adminRemoveClass('${sch.id}', '${c.classId}')"><i class="bi bi-x-circle"></i></button>
-                        </div>
-                      `).join('')}
-                    </div>
-                    <div class="input-group input-group-sm mt-1">
-                      <input type="text" id="addClsName_${sch.id}" class="form-control" placeholder="Nama Kelas (mis: Kelompok B)" />
-                      <input type="text" id="addClsGuru_${sch.id}" class="form-control" placeholder="Nama Guru Pengampu" />
-                      <button type="button" class="btn btn-outline-primary" onclick="adminAddClassToSchool('${sch.id}')">+ Kelas</button>
-                    </div>
-                  </td>
-                  <td class="text-center">
-                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="adminDeleteSchool('${sch.id}')"><i class="bi bi-trash"></i></button>
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
+        <h6 class="fw-bold mb-2">Daftar Satuan PAUD Terdaftar (${AppState.schools.length} Lembaga)</h6>
+        <div class="d-flex flex-column gap-3">
+          ${AppState.schools.map(sch => `
+            <div class="border rounded-3 p-3 bg-white">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                  <span class="fw-bold text-dark">${sch.namaSekolah}</span>
+                  <span class="badge bg-secondary-subtle text-dark ms-1">NPSN: ${sch.npsn || '-'}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="input-group input-group-sm" style="width:180px;">
+                    <span class="input-group-text">PIN</span>
+                    <input type="text" class="form-control" value="${sch.pin || '123456'}" onchange="adminUpdateSchoolPin('${sch.id}', this.value)" />
+                  </div>
+                  <button type="button" class="btn btn-outline-danger btn-sm" onclick="adminDeleteSchool('${sch.id}')"><i class="bi bi-trash"></i></button>
+                </div>
+              </div>
+              <div class="small text-muted mb-2">Daftar Kelas / Rombel:</div>
+              <div class="d-flex flex-wrap gap-2 mb-2">
+                ${(sch.classes || []).map(c => `
+                  <span class="badge bg-primary-subtle text-primary border d-inline-flex align-items-center gap-2 py-1 px-2">
+                    ${c.className} (${c.guruName || 'Guru'})
+                    <i class="bi bi-x-circle text-danger" style="cursor:pointer;" onclick="adminRemoveClass('${sch.id}','${c.classId}')"></i>
+                  </span>
+                `).join('')}
+              </div>
+              <div class="row g-2">
+                <div class="col-md-5"><input type="text" id="addClsName_${sch.id}" class="form-control form-control-sm" placeholder="Nama Kelas Baru (cth: Kelompok B2)" /></div>
+                <div class="col-md-5"><input type="text" id="addClsGuru_${sch.id}" class="form-control form-control-sm" placeholder="Nama Guru Pengampu" /></div>
+                <div class="col-md-2 d-grid"><button type="button" class="btn btn-outline-primary btn-sm" onclick="adminAddClassToSchool('${sch.id}')">+ Kelas</button></div>
+              </div>
+            </div>
+          `).join('')}
         </div>
+      `;
+    }
+
+    // ============================================================================
+    // MODUL 11: RAPOR AKHIR & NARASI OTOMATIS + RAPOR 2 CEKLIS KARAKTER + CETAK PDF
+    // ============================================================================
+    async function regenerateStudentNarratives(studentId) {
+      const s = AppState.students.find(st => st.id === studentId);
+      if (!s) return;
+      const panggilan = s.namaPanggilan || s.namaLengkap.split(' ')[0];
+      const scopedKey = getScopedPeriodKey();
+
+      const buildNarasi = (elemenKey, pembuka) => {
+        const tps = AppState.tpList.filter(t => t.elemen === elemenKey);
+        const konsistenList = [];
+        const berkembangList = [];
+        tps.forEach(tp => (tp.iktpList || []).forEach(ik => {
+          let val = '';
+          ['REGULER', 'BIMBINGAN', 'BIMBINGAN_ORTU'].forEach(j => {
+            const k = `${scopedKey}_${s.id}_${elemenKey}_${j}_${ik.iktpId}`;
+            if (AppState.assessmentsCpMap[k]?.nilai) val = AppState.assessmentsCpMap[k].nilai;
+          });
+          const kalimat = ik.deskripsiIKTP.replace(/^Anak\s+/i, '').replace(/\.$/, '');
+          if (val === 'K' || val === 'SM') konsistenList.push(kalimat);
+          else if (val === 'KM' || val === 'BM') berkembangList.push(kalimat);
+        }));
+
+        let teks = `Pada semester ini, ananda ${panggilan} ${pembuka}. `;
+        if (konsistenList.length > 0) {
+          teks += `Ananda telah menunjukkan perkembangan yang sangat baik dan konsisten dalam hal ${konsistenList.join(', ')}. `;
+        }
+        if (berkembangList.length > 0) {
+          teks += `Ke depannya, guru dan orang tua dapat terus mendampingi serta memotivasi ananda agar semakin terbiasa dalam ${berkembangList.join(', ')}.`;
+        }
+        return teks.trim();
+      };
+
+      const narKey = `${scopedKey}_${s.id}`;
+      const existing = AppState.narrativesMap[narKey] || { id: narKey, periodId: scopedKey, studentId: s.id };
+      existing.narasiAgama = buildNarasi('AGAMA', 'menunjukkan antusiasme dalam mengenal nilai-nilai agama dan budi pekerti sehari-hari');
+      existing.narasiJatiDiri = buildNarasi('JATI_DIRI', 'mampu mengenali jati diri, mengelola emosi secara positif, serta berinteraksi dengan teman sebaya');
+      existing.narasiSains = buildNarasi('SAINS', 'menunjukkan rasa ingin tahu yang tinggi dalam kegiatan literasi, pramatematika, dan eksplorasi lingkungan');
+      existing.refleksiOrtu = existing.refleksiOrtu || '';
+      AppState.narrativesMap[narKey] = existing;
+      await dbPut('narratives_reports', existing);
+    }
+
+    function renderRaporCeklisTableSection(student, elemenKey, sectionLetter, sectionTitle, semesterNum) {
+      const groups = AppState.ceklisKarakterMaster[elemenKey] || [];
+      const scopedKey = getScopedPeriodKey();
+      let rowNum = 1;
+
+      return `
+        <div class="mb-4">
+          <div class="table-responsive">
+            <table class="table table-bordered table-sm align-middle small mb-0" style="border-color:#475569;">
+              <thead>
+                <tr class="table-light">
+                  <th colspan="6" class="fw-bold text-dark py-2 px-2">${sectionLetter}. &nbsp; ${sectionTitle}</th>
+                </tr>
+                <tr class="table-light text-center">
+                  <th rowspan="2" style="width:42px;">No</th>
+                  <th rowspan="2">SUB ELEMEN / INDIKATOR PERKEMBANGAN</th>
+                  <th colspan="4">SEMESTER ${semesterNum}</th>
+                </tr>
+                <tr class="table-light text-center">
+                  <th style="width:46px;">BM</th>
+                  <th style="width:46px;">KM</th>
+                  <th style="width:46px;">SM</th>
+                  <th style="width:46px;">K</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${groups.map(grp => `
+                  <tr class="table-secondary">
+                    <td colspan="6" class="fw-bold text-dark py-1 px-2">${grp.pilarNama}</td>
+                  </tr>
+                  ${grp.indikator.map(ind => {
+                    const ckKey = `${scopedKey}_${student.id}_${elemenKey}_${ind.ckId}`;
+                    const val = AppState.checklistsMap[ckKey]?.kategori || '';
+                    return `
+                      <tr>
+                        <td class="text-center">${rowNum++}</td>
+                        <td>${ind.teks}</td>
+                        <td class="text-center fw-bold text-danger">${val === 'BM' ? '✓' : ''}</td>
+                        <td class="text-center fw-bold text-warning">${val === 'KM' ? '✓' : ''}</td>
+                        <td class="text-center fw-bold text-primary">${val === 'SM' ? '✓' : ''}</td>
+                        <td class="text-center fw-bold text-success">${val === 'K' ? '✓' : ''}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRaporAkhirModule(container) {
+      if (AppState.students.length === 0) {
+        container.innerHTML = `<div class="card-modern p-4 text-center text-muted">Belum ada peserta didik untuk dicetak rapornya.</div>`;
+        return;
+      }
+      if (!AppState.selectedRaporStudentId || !AppState.students.some(s => s.id === AppState.selectedRaporStudentId)) {
+        AppState.selectedRaporStudentId = AppState.students[0].id;
+      }
+      const s = AppState.students.find(st => st.id === AppState.selectedRaporStudentId);
+      const sch = AppState.school || {};
+      const periodObj = AppState.periods.find(p => p.id === AppState.activePeriodId) || { tahunPelajaran: '2025/2026', semester: 'Ganjil' };
+      const semesterNum = (periodObj.semester || 'Ganjil').toLowerCase() === 'genap' ? '2' : '1';
+      const scopedKey = getScopedPeriodKey();
+      const narKey = `${scopedKey}_${s.id}`;
+      const nar = AppState.narrativesMap[narKey] || { narasiAgama: '', narasiJatiDiri: '', narasiSains: '', refleksiOrtu: '' };
+      const att = AppState.attendanceMap[`${scopedKey}_${s.id}`]?.rekap || { totalS: 0, totalI: 0, totalA: 0 };
+
+      const activeTab = AppState.activeRaporTab || 'NARASI';
+      const ceklisFilter = AppState.activeRaporCeklisFilter || 'ALL';
+
+      const warnings = [];
+      if (!sch.namaKepsek) warnings.push('Nama Kepala Sekolah di menu 2. Data Sekolah');
+      if (!nar.narasiAgama && !nar.narasiJatiDiri && !nar.narasiSains) {
+        warnings.push('Narasi CP anak ini belum tersusun (klik "Susun Ulang Narasi" atau isi nilai di Modul 6–8)');
+      }
+
+      container.innerHTML = `
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 no-print">
+          <div>
+            <h2 class="h4 fw-bold mb-1">11. Rapor Akhir & Narasi Perkembangan Anak</h2>
+            <p class="text-muted small mb-0">Tersedia Rapor Narasi Capaian Pembelajaran dan Rapor Ceklis Karakter (Agama, Jati Diri, & Sains).</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <select class="form-select form-select-sm fw-bold" style="width:auto;"
+                    onchange="AppState.selectedRaporStudentId=this.value; renderRaporAkhirModule(document.getElementById('appContent'));">
+              ${AppState.students.map(st => `<option value="${st.id}" ${st.id === s.id ? 'selected' : ''}>${st.noUrut}. ${st.namaLengkap}</option>`).join('')}
+            </select>
+            <button class="btn btn-outline-primary btn-sm fw-semibold" onclick="regenerateStudentNarratives('${s.id}').then(()=>renderRaporAkhirModule(document.getElementById('appContent')))">
+              <i class="bi bi-magic me-1"></i> Susun Ulang Narasi
+            </button>
+            <button class="btn btn-danger btn-sm fw-semibold" onclick="window.print()">
+              <i class="bi bi-printer-fill me-1"></i> Cetak / Simpan PDF (${activeTab === 'CEKLIS' ? 'Rapor Ceklis' : 'Rapor Narasi'})
+            </button>
+          </div>
+        </div>
+
+        <!-- PILIHAN JENIS RAPOR: RAPOR 1 NARASI VS RAPOR 2 CEKLIS KARAKTER -->
+        <ul class="nav nav-pills gap-2 mb-3 no-print">
+          <li class="nav-item">
+            <button class="nav-link ${activeTab === 'NARASI' ? 'active' : 'bg-white border text-dark'} fw-semibold"
+                    onclick="AppState.activeRaporTab='NARASI'; renderRaporAkhirModule(document.getElementById('appContent'));">
+              <i class="bi bi-file-earmark-text me-1"></i> Rapor 1: Narasi Capaian Pembelajaran
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link ${activeTab === 'CEKLIS' ? 'active' : 'bg-white border text-dark'} fw-semibold"
+                    onclick="AppState.activeRaporTab='CEKLIS'; renderRaporAkhirModule(document.getElementById('appContent'));">
+              <i class="bi bi-check2-square me-1"></i> Rapor 2: Ceklis Karakter (Agama, Jati Diri, & Sains)
+            </button>
+          </li>
+        </ul>
+
+        ${warnings.length > 0 ? `
+          <div class="alert alert-warning small py-2 mb-3 no-print">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            <strong>Perhatian Kelengkapan:</strong> ${warnings.join(' • ')}.
+          </div>
+        ` : ''}
+
+        ${activeTab === 'NARASI' ? `
+          <div class="rapor-page">
+            <div>
+              <div class="text-center border-bottom border-2 border-dark pb-2 mb-3">
+                <h5 class="fw-bold mb-0 text-uppercase">LAPORAN CAPAIAN PERKEMBANGAN PESERTA DIDIK PAUD</h5>
+                <div class="fw-bold text-primary">${sch.namaSekolah || 'SATUAN PAUD'}</div>
+                <small class="text-muted">NPSN: ${sch.npsn || '-'} • Alamat: ${sch.alamat || ''} ${sch.desa ? `Desa ${sch.desa},` : ''} Kec. ${sch.kecamatan || 'Kampung Laut'}, Kab. ${sch.kabupaten || 'Cilacap'}</small>
+              </div>
+
+              <div class="row g-2 small mb-3">
+                <div class="col-6">
+                  <table class="table table-sm table-borderless mb-0">
+                    <tr><td style="width:130px;">Nama Anak</td><td class="fw-bold">: ${s.namaLengkap}</td></tr>
+                    <tr><td>No. Induk / NISN</td><td>: ${s.noInduk} / ${s.nisn || '-'}</td></tr>
+                    <tr><td>Tempat, Tgl Lahir</td><td>: ${s.tempatLahir || '-'}, ${s.tanggalLahir || '-'}</td></tr>
+                  </table>
+                </div>
+                <div class="col-6">
+                  <table class="table table-sm table-borderless mb-0">
+                    <tr><td style="width:130px;">Kelompok / Rombel</td><td class="fw-bold">: ${sch.kelompok || '-'}</td></tr>
+                    <tr><td>Tahun Pelajaran</td><td>: ${periodObj.tahunPelajaran}</td></tr>
+                    <tr><td>Semester</td><td>: ${periodObj.semester}</td></tr>
+                  </table>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <div class="fw-bold bg-light px-2 py-1 border rounded-top small">1. Nilai Agama dan Budi Pekerti</div>
+                <textarea class="form-control rapor-textarea-compact rounded-0 rounded-bottom" rows="4"
+                          onchange="saveRaporField('${s.id}','narasiAgama',this.value)">${nar.narasiAgama || ''}</textarea>
+              </div>
+
+              <div class="mb-3">
+                <div class="fw-bold bg-light px-2 py-1 border rounded-top small">2. Jati Diri</div>
+                <textarea class="form-control rapor-textarea-compact rounded-0 rounded-bottom" rows="4"
+                          onchange="saveRaporField('${s.id}','narasiJatiDiri',this.value)">${nar.narasiJatiDiri || ''}</textarea>
+              </div>
+
+              <div class="mb-3">
+                <div class="fw-bold bg-light px-2 py-1 border rounded-top small">3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni</div>
+                <textarea class="form-control rapor-textarea-compact rounded-0 rounded-bottom" rows="4"
+                          onchange="saveRaporField('${s.id}','narasiSains',this.value)">${nar.narasiSains || ''}</textarea>
+              </div>
+
+              <div class="row g-3 small mb-3">
+                <div class="col-md-5">
+                  <table class="table table-bordered table-sm mb-0">
+                    <thead class="table-light"><tr><th colspan="2" class="text-center">Ketidakhadiran</th></tr></thead>
+                    <tbody>
+                      <tr><td>Sakit (S)</td><td class="text-center fw-bold" style="width:70px;">${att.totalS} hari</td></tr>
+                      <tr><td>Izin (I)</td><td class="text-center fw-bold">${att.totalI} hari</td></tr>
+                      <tr><td>Tanpa Keterangan (A)</td><td class="text-center fw-bold">${att.totalA} hari</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="col-md-7">
+                  <div class="fw-bold mb-1">Refleksi & Catatan Orang Tua:</div>
+                  <textarea class="form-control form-control-sm" rows="3" placeholder="Diisi oleh orang tua / wali..."
+                            onchange="saveRaporField('${s.id}','refleksiOrtu',this.value)">${nar.refleksiOrtu || ''}</textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="row text-center small mt-4 pt-2">
+              <div class="col-4">
+                <div>Mengetahui,</div>
+                <div>Orang Tua / Wali</div>
+                <div style="height:55px;"></div>
+                <div class="fw-bold text-decoration-underline">( .................................... )</div>
+              </div>
+              <div class="col-4">
+                <div>Mengetahui,</div>
+                <div>Kepala ${sch.namaSekolah || 'Satuan PAUD'}</div>
+                <div style="height:55px;"></div>
+                <div class="fw-bold text-decoration-underline">${sch.namaKepsek || '....................................'}</div>
+                <div>NIP. ${sch.nipKepsek || '-'}</div>
+              </div>
+              <div class="col-4">
+                <div>${sch.kecamatan || 'Kampung Laut'}, ${sch.tanggalLaporan || '....................'}</div>
+                <div>Guru Kelas</div>
+                <div style="height:55px;"></div>
+                <div class="fw-bold text-decoration-underline">${sch.namaGuru || '....................................'}</div>
+                <div>NIP. ${sch.nipGuru || '-'}</div>
+              </div>
+            </div>
+          </div>
+        ` : `
+          <!-- RAPOR 2: CEKLIS KARAKTER & CAPAIAN ANAK -->
+          <div class="rapor-page">
+            <div>
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 no-print">
+                <span class="badge bg-danger rounded-pill px-3 py-2">Rapor 2 — Ceklis Karakter (Agama, JD, & Sains)</span>
+                <div class="btn-group btn-group-sm" role="group">
+                  <button type="button" class="btn ${ceklisFilter === 'ALL' ? 'btn-primary fw-semibold' : 'btn-outline-primary'}"
+                          onclick="AppState.activeRaporCeklisFilter='ALL'; renderRaporAkhirModule(document.getElementById('appContent'));">
+                    Semua (Agama, JD, Sains)
+                  </button>
+                  <button type="button" class="btn ${ceklisFilter === 'AGAMA' ? 'btn-primary fw-semibold' : 'btn-outline-primary'}"
+                          onclick="AppState.activeRaporCeklisFilter='AGAMA'; renderRaporAkhirModule(document.getElementById('appContent'));">
+                    Ceklis Agama
+                  </button>
+                  <button type="button" class="btn ${ceklisFilter === 'JATI_DIRI' ? 'btn-primary fw-semibold' : 'btn-outline-primary'}"
+                          onclick="AppState.activeRaporCeklisFilter='JATI_DIRI'; renderRaporAkhirModule(document.getElementById('appContent'));">
+                    Ceklis Jati Diri
+                  </button>
+                  <button type="button" class="btn ${ceklisFilter === 'SAINS' ? 'btn-primary fw-semibold' : 'btn-outline-primary'}"
+                          onclick="AppState.activeRaporCeklisFilter='SAINS'; renderRaporAkhirModule(document.getElementById('appContent'));">
+                    Ceklis Sains
+                  </button>
+                </div>
+              </div>
+
+              <div class="text-center border-bottom border-2 border-dark pb-2 mb-3">
+                <h5 class="fw-bold mb-0 text-uppercase">LAPORAN CEKLIS PERKEMBANGAN KARAKTER & CAPAIAN ANAK</h5>
+                <div class="fw-bold text-primary">${sch.namaSekolah || 'SATUAN PAUD'}</div>
+                <small class="text-muted">NPSN: ${sch.npsn || '-'} • Alamat: ${sch.alamat || ''} ${sch.desa ? `Desa ${sch.desa},` : ''} Kec. ${sch.kecamatan || 'Kampung Laut'}, Kab. ${sch.kabupaten || 'Cilacap'}</small>
+              </div>
+
+              <div class="row g-2 small mb-3">
+                <div class="col-6">
+                  <table class="table table-sm table-borderless mb-0">
+                    <tr><td style="width:130px;">Nama Anak</td><td class="fw-bold">: ${s.namaLengkap}</td></tr>
+                    <tr><td>No. Induk / NISN</td><td>: ${s.noInduk} / ${s.nisn || '-'}</td></tr>
+                    <tr><td>Tempat, Tgl Lahir</td><td>: ${s.tempatLahir || '-'}, ${s.tanggalLahir || '-'}</td></tr>
+                  </table>
+                </div>
+                <div class="col-6">
+                  <table class="table table-sm table-borderless mb-0">
+                    <tr><td style="width:130px;">Kelompok / Rombel</td><td class="fw-bold">: ${sch.kelompok || '-'}</td></tr>
+                    <tr><td>Tahun Pelajaran</td><td>: ${periodObj.tahunPelajaran}</td></tr>
+                    <tr><td>Semester</td><td>: ${periodObj.semester}</td></tr>
+                  </table>
+                </div>
+              </div>
+
+              ${(ceklisFilter === 'ALL' || ceklisFilter === 'AGAMA')
+                ? renderRaporCeklisTableSection(s, 'AGAMA', 'A', 'Elemen Nilai Agama dan Budi Pekerti', semesterNum)
+                : ''}
+              ${(ceklisFilter === 'ALL' || ceklisFilter === 'JATI_DIRI')
+                ? renderRaporCeklisTableSection(s, 'JATI_DIRI', 'B', 'Elemen Jati Diri', semesterNum)
+                : ''}
+              ${(ceklisFilter === 'ALL' || ceklisFilter === 'SAINS')
+                ? renderRaporCeklisTableSection(s, 'SAINS', 'C', 'Elemen Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni', semesterNum)
+                : ''}
+
+              <div class="small text-muted mb-3">
+                <strong>Keterangan:</strong> <strong>BM</strong> = Belum Muncul • <strong>KM</strong> = Kadang Muncul • <strong>SM</strong> = Sering Muncul • <strong>K</strong> = Konsisten
+              </div>
+            </div>
+
+            <div class="row text-center small mt-4 pt-2">
+              <div class="col-4">
+                <div>Mengetahui,</div>
+                <div>Orang Tua / Wali</div>
+                <div style="height:55px;"></div>
+                <div class="fw-bold text-decoration-underline">( .................................... )</div>
+              </div>
+              <div class="col-4">
+                <div>Mengetahui,</div>
+                <div>Kepala ${sch.namaSekolah || 'Satuan PAUD'}</div>
+                <div style="height:55px;"></div>
+                <div class="fw-bold text-decoration-underline">${sch.namaKepsek || '....................................'}</div>
+                <div>NIP. ${sch.nipKepsek || '-'}</div>
+              </div>
+              <div class="col-4">
+                <div>${sch.kecamatan || 'Kampung Laut'}, ${sch.tanggalLaporan || '....................'}</div>
+                <div>Guru Kelas</div>
+                <div style="height:55px;"></div>
+                <div class="fw-bold text-decoration-underline">${sch.namaGuru || '....................................'}</div>
+                <div>NIP. ${sch.nipGuru || '-'}</div>
+              </div>
+            </div>
+          </div>
+        `}
       `;
     }
 
