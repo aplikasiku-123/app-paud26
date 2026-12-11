@@ -1148,12 +1148,15 @@
       },
 
       async removeDoc(storeName, rawId) {
-        if (!this.ready || !this.user || !rawId) return;
+        if (!rawId) return;
         if (!CLOUD_STORES.includes(storeName)) return;
         try {
+          if (!this.ready) await this.init();
           const safeId = this.sanitizeId(rawId);
-          const ref = doc(fbDb, 'artifacts', appId, 'public', 'data', storeName, safeId);
-          await deleteDoc(ref);
+          const ref1 = doc(fbDb, 'artifacts', appId, 'public', 'data', storeName, safeId);
+          await deleteDoc(ref1);
+          const ref2 = doc(fbDb, storeName, safeId);
+          await deleteDoc(ref2);
         } catch (err) {
           console.warn(`Gagal hapus ${storeName}/${rawId} dari cloud:`, err);
         }
@@ -1627,8 +1630,8 @@
         tx.oncomplete = () => resolve();
         tx.onerror = (e) => reject(e.target.error);
       });
-      if (window.CloudSync && window.CloudSync.ready) {
-        window.CloudSync.removeDoc(storeName, id);
+      if (window.CloudSync) {
+        await window.CloudSync.removeDoc(storeName, id);
       }
     }
 
@@ -1768,7 +1771,10 @@
 
       const allTp = await dbGetAll('tp_iktp');
       let periodTps = allTp.filter(t => t.periodId === scopedKey).sort((a, b) => (Number(a.urutan) || 0) - (Number(b.urutan) || 0));
-      if (periodTps.length === 0) {
+      const tpSeedFlagKey = `TP_SEEDED_${scopedKey}`;
+      const alreadySeededTp = await dbGetById('app_meta', tpSeedFlagKey);
+
+      if (periodTps.length === 0 && !alreadySeededTp) {
         const seedTps = [
           {
             id: `TP_${scopedKey}_1`,
@@ -1808,7 +1814,10 @@
           }
         ];
         for (const tp of seedTps) await dbPutRawLocal('tp_iktp', tp);
+        await dbPutRawLocal('app_meta', { id: tpSeedFlagKey, value: true });
         periodTps = seedTps;
+      } else if (periodTps.length > 0 && !alreadySeededTp) {
+        await dbPutRawLocal('app_meta', { id: tpSeedFlagKey, value: true });
       }
       AppState.tpList = periodTps;
 
@@ -2512,37 +2521,35 @@
 
         for (let i = 0; i < rows.length; i++) {
           const r = rows[i];
-          const namaLengkap = String(r.Nama_Lengkap || r['Nama Lengkap'] || r.NAMA || '').trim();
+          const namaLengkap = String(r.Nama_Lengkap || r['Nama Lengkap'] || r.Nama || '').trim();
           if (!namaLengkap) continue;
-          const namaPanggilan = String(r.Nama_Panggilan || r['Nama Panggilan'] || namaLengkap.split(' ')[0]).trim();
-          const jkRaw = String(r.Jenis_Kelamin || r['Jenis Kelamin'] || r.JK || 'L').toUpperCase().trim();
 
-          const stdObj = {
+          const studentObj = {
             id: `STD_${Date.now()}_${i}`,
             periodId: scopedKey,
             noUrut: Number(r.No_Urut || r['No Urut'] || (AppState.students.length + added + 1)),
-            noInduk: String(r.No_Induk || r['No Induk'] || `${2025000 + AppState.students.length + added + 1}`).trim(),
+            noInduk: String(r.No_Induk || r['No Induk'] || `${2025001 + AppState.students.length + added}`).trim(),
             nisn: String(r.NISN || '').trim(),
             namaLengkap,
-            namaPanggilan,
-            jenisKelamin: jkRaw.startsWith('P') ? 'P' : 'L',
+            namaPanggilan: String(r.Nama_Panggilan || r['Nama Panggilan'] || namaLengkap.split(' ')[0]).trim(),
+            jenisKelamin: String(r.Jenis_Kelamin || r.JK || 'L').toUpperCase().startsWith('P') ? 'P' : 'L',
             agama: String(r.Agama || 'Islam').trim(),
             isActive: true,
             tempatLahir: String(r.Tempat_Lahir || r['Tempat Lahir'] || '').trim(),
             tanggalLahir: String(r.Tanggal_Lahir || r['Tanggal Lahir'] || '').trim(),
-            pendidikanSebelumnya: String(r.Pendidikan_Sebelumnya || r['Pendidikan Sebelumnya'] || '').trim(),
-            alamatSiswa: String(r.Alamat_Anak || r['Alamat Anak'] || '').trim(),
-            namaAyah: String(r.Nama_Ayah || r['Nama Ayah'] || '').trim(),
-            pekerjaanAyah: String(r.Pekerjaan_Ayah || r['Pekerjaan Ayah'] || '').trim(),
-            namaIbu: String(r.Nama_Ibu || r['Nama Ibu'] || '').trim(),
-            pekerjaanIbu: String(r.Pekerjaan_Ibu || r['Pekerjaan Ibu'] || '').trim(),
-            alamatOrtu: String(r.Alamat_Ortu || r['Alamat Ortu'] || '').trim(),
+            pendidikanSebelumnya: String(r.Pendidikan_Sebelumnya || '').trim(),
+            alamatSiswa: String(r.Alamat_Anak || r.Alamat || '').trim(),
+            namaAyah: String(r.Nama_Ayah || '').trim(),
+            pekerjaanAyah: String(r.Pekerjaan_Ayah || '').trim(),
+            namaIbu: String(r.Nama_Ibu || '').trim(),
+            pekerjaanIbu: String(r.Pekerjaan_Ibu || '').trim(),
+            alamatOrtu: String(r.Alamat_Ortu || '').trim(),
             desa: String(r.Desa || '').trim(),
-            kecamatan: String(r.Kecamatan || 'Kampung Laut').trim(),
-            kabupaten: String(r.Kabupaten || 'Cilacap').trim(),
-            provinsi: String(r.Provinsi || 'Jawa Tengah').trim()
+            kecamatan: String(r.Kecamatan || '').trim(),
+            kabupaten: String(r.Kabupaten || '').trim(),
+            provinsi: String(r.Provinsi || '').trim()
           };
-          await dbPut('students', stdObj);
+          await dbPut('students', studentObj);
           added++;
         }
 
@@ -2560,7 +2567,7 @@
       document.getElementById('studentModalTitle').textContent = s ? 'Edit Data Peserta Didik' : 'Tambah Peserta Didik Baru';
       document.getElementById('std_id').value = s ? s.id : '';
       document.getElementById('std_noUrut').value = s ? (s.noUrut || 1) : (AppState.students.length + 1);
-      document.getElementById('std_noInduk').value = s ? (s.noInduk || '') : `${2025000 + AppState.students.length + 1}`;
+      document.getElementById('std_noInduk').value = s ? (s.noInduk || '') : '';
       document.getElementById('std_nisn').value = s ? (s.nisn || '') : '';
       document.getElementById('std_namaLengkap').value = s ? (s.namaLengkap || '') : '';
       document.getElementById('std_namaPanggilan').value = s ? (s.namaPanggilan || '') : '';
@@ -2576,19 +2583,20 @@
       document.getElementById('std_namaIbu').value = s ? (s.namaIbu || '') : '';
       document.getElementById('std_pekerjaanIbu').value = s ? (s.pekerjaanIbu || '') : '';
       document.getElementById('std_alamatOrtu').value = s ? (s.alamatOrtu || '') : '';
-      document.getElementById('std_desa').value = s ? (s.desa || '') : (AppState.school?.desa || '');
-      document.getElementById('std_kecamatan').value = s ? (s.kecamatan || '') : (AppState.school?.kecamatan || 'Kampung Laut');
-      document.getElementById('std_kabupaten').value = s ? (s.kabupaten || '') : (AppState.school?.kabupaten || 'Cilacap');
-      document.getElementById('std_provinsi').value = s ? (s.provinsi || '') : (AppState.school?.provinsi || 'Jawa Tengah');
+      document.getElementById('std_desa').value = s ? (s.desa || '') : '';
+      document.getElementById('std_kecamatan').value = s ? (s.kecamatan || '') : '';
+      document.getElementById('std_kabupaten').value = s ? (s.kabupaten || '') : '';
+      document.getElementById('std_provinsi').value = s ? (s.provinsi || '') : '';
       new bootstrap.Modal(document.getElementById('studentModal')).show();
     }
 
     async function saveStudentForm() {
-      const namaLengkap = document.getElementById('std_namaLengkap').value.trim();
-      const namaPanggilan = document.getElementById('std_namaPanggilan').value.trim() || namaLengkap.split(' ')[0];
       const noInduk = document.getElementById('std_noInduk').value.trim();
-      if (!namaLengkap || !noInduk) return showToast('Nama Lengkap dan Nomor Induk wajib diisi.', 'warning');
-
+      const namaLengkap = document.getElementById('std_namaLengkap').value.trim();
+      const namaPanggilan = document.getElementById('std_namaPanggilan').value.trim();
+      if (!noInduk || !namaLengkap || !namaPanggilan) {
+        return showToast('No. Induk, Nama Lengkap, dan Nama Panggilan wajib diisi.', 'warning');
+      }
       const existingId = document.getElementById('std_id').value;
       const scopedKey = getScopedPeriodKey();
       const obj = {
@@ -2616,12 +2624,11 @@
         kabupaten: document.getElementById('std_kabupaten').value.trim(),
         provinsi: document.getElementById('std_provinsi').value.trim()
       };
-
       await dbPut('students', obj);
       bootstrap.Modal.getInstance(document.getElementById('studentModal'))?.hide();
       await loadActivePeriodData();
       renderSiswaModule(document.getElementById('appContent'));
-      showToast(`Data ananda ${namaLengkap} berhasil disimpan!`, 'success');
+      showToast('Data peserta didik berhasil disimpan!', 'success');
     }
 
     function viewStudentDetail(studentId) {
@@ -2635,7 +2642,7 @@
               <tr><td style="width:140px;">Nama Lengkap</td><td class="fw-bold">: ${s.namaLengkap}</td></tr>
               <tr><td>Nama Panggilan</td><td>: ${s.namaPanggilan}</td></tr>
               <tr><td>No. Induk / NISN</td><td>: ${s.noInduk} / ${s.nisn || '-'}</td></tr>
-              <tr><td>Jenis Kelamin</td><td>: ${s.jenisKelamin === 'P' ? 'Perempuan' : 'Laki-laki'}</td></tr>
+              <tr><td>Jenis Kelamin</td><td>: ${s.jenisKelamin === 'L' ? 'Laki-laki' : 'Perempuan'}</td></tr>
               <tr><td>Tempat, Tgl Lahir</td><td>: ${s.tempatLahir || '-'}, ${s.tanggalLahir || '-'}</td></tr>
               <tr><td>Agama</td><td>: ${s.agama || '-'}</td></tr>
               <tr><td>Alamat Anak</td><td>: ${s.alamatSiswa || '-'}</td></tr>
@@ -2844,16 +2851,33 @@
 
         const scopedKey = getScopedPeriodKey();
         let added = 0;
+        let lastElemen = '';
 
         for (let i = 0; i < rows.length; i++) {
           const r = rows[i];
           const deskripsiTP = String(r.Deskripsi_TP || r['Deskripsi TP'] || r.TP || '').trim();
           if (!deskripsiTP) continue;
 
-          const rawEl = String(r.Elemen || 'AGAMA').toUpperCase().trim();
-          let elemen = 'AGAMA';
-          if (rawEl.includes('JATI')) elemen = 'JATI_DIRI';
-          else if (rawEl.includes('SAINS') || rawEl.includes('LITERASI') || rawEl.includes('STEAM')) elemen = 'SAINS';
+          const kodeTP = String(r.Kode_TP || r['Kode TP'] || `${i + 1}.1`).trim();
+          const rawEl = String(r.Elemen || '').toUpperCase().trim();
+
+          let elemen = '';
+          if (kodeTP.startsWith('1.') || kodeTP === '1') {
+            elemen = 'AGAMA';
+          } else if (kodeTP.startsWith('2.') || kodeTP === '2') {
+            elemen = 'JATI_DIRI';
+          } else if (kodeTP.startsWith('3.') || kodeTP === '3') {
+            elemen = 'SAINS';
+          } else if (rawEl) {
+            if (rawEl.includes('JATI')) elemen = 'JATI_DIRI';
+            else if (rawEl.includes('SAINS') || rawEl.includes('LITERASI') || rawEl.includes('STEAM')) elemen = 'SAINS';
+            else if (rawEl.includes('AGAMA')) elemen = 'AGAMA';
+          } else if (lastElemen) {
+            elemen = lastElemen;
+          } else {
+            elemen = 'AGAMA';
+          }
+          lastElemen = elemen;
 
           const iktpList = [];
           for (let k = 1; k <= 10; k++) {
@@ -2871,7 +2895,7 @@
             id: `TP_${Date.now()}_${i}`,
             periodId: scopedKey,
             elemen,
-            kodeTP: String(r.Kode_TP || r['Kode TP'] || `${i + 1}.1`).trim(),
+            kodeTP,
             urutan: Number(r.Urutan || (AppState.tpList.length + added + 1)),
             deskripsiTP,
             iktpList
@@ -2892,6 +2916,11 @@
     function renderTpIktpModule(container) {
       const activeEl = AppState.activeTpElemen || 'AGAMA';
       const filteredTps = AppState.tpList.filter(t => t.elemen === activeEl);
+      const elemenLabels = {
+        AGAMA: 'A. Nilai Agama & Budi Pekerti',
+        JATI_DIRI: 'B. Jati Diri',
+        SAINS: 'C. Dasar-Dasar Literasi & STEAM'
+      };
 
       container.innerHTML = `
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -2913,26 +2942,34 @@
           </div>
         </div>
 
-        <ul class="nav nav-pills gap-2 mb-3">
-          <li class="nav-item">
-            <button class="nav-link ${activeEl === 'AGAMA' ? 'active' : 'bg-white border text-dark'} small fw-semibold"
-                    onclick="AppState.activeTpElemen='AGAMA'; renderTpIktpModule(document.getElementById('appContent'));">
-              A. Nilai Agama & Budi Pekerti
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <ul class="nav nav-pills gap-2 mb-0">
+            <li class="nav-item">
+              <button class="nav-link ${activeEl === 'AGAMA' ? 'active' : 'bg-white border text-dark'} small fw-semibold"
+                      onclick="AppState.activeTpElemen='AGAMA'; renderTpIktpModule(document.getElementById('appContent'));">
+                A. Nilai Agama & Budi Pekerti
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link ${activeEl === 'JATI_DIRI' ? 'active' : 'bg-white border text-dark'} small fw-semibold"
+                      onclick="AppState.activeTpElemen='JATI_DIRI'; renderTpIktpModule(document.getElementById('appContent'));">
+                B. Jati Diri
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link ${activeEl === 'SAINS' ? 'active' : 'bg-white border text-dark'} small fw-semibold"
+                      onclick="AppState.activeTpElemen='SAINS'; renderTpIktpModule(document.getElementById('appContent'));">
+                C. Dasar-Dasar Literasi & STEAM
+              </button>
+            </li>
+          </ul>
+
+          ${filteredTps.length > 0 ? `
+            <button type="button" class="btn btn-outline-danger btn-sm fw-semibold" onclick="deleteAllTpByElemen('${activeEl}')">
+              <i class="bi bi-trash3-fill me-1"></i> Hapus Semua TP (${elemenLabels[activeEl]})
             </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link ${activeEl === 'JATI_DIRI' ? 'active' : 'bg-white border text-dark'} small fw-semibold"
-                    onclick="AppState.activeTpElemen='JATI_DIRI'; renderTpIktpModule(document.getElementById('appContent'));">
-              B. Jati Diri
-            </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link ${activeEl === 'SAINS' ? 'active' : 'bg-white border text-dark'} small fw-semibold"
-                    onclick="AppState.activeTpElemen='SAINS'; renderTpIktpModule(document.getElementById('appContent'));">
-              C. Dasar-Dasar Literasi & STEAM
-            </button>
-          </li>
-        </ul>
+          ` : ''}
+        </div>
 
         <div class="d-flex flex-column gap-3">
           ${filteredTps.length === 0 ? `
@@ -3042,15 +3079,35 @@
       });
     }
 
+    function deleteAllTpByElemen(elemenKey) {
+      const elemenLabels = {
+        AGAMA: 'A. Nilai Agama & Budi Pekerti',
+        JATI_DIRI: 'B. Jati Diri',
+        SAINS: 'C. Dasar-Dasar Literasi & STEAM'
+      };
+      const targetTps = AppState.tpList.filter(t => t.elemen === elemenKey);
+      if (targetTps.length === 0) return showToast('Tidak ada TP untuk dihapus pada elemen ini.', 'info');
+
+      showConfirmModal(
+        'Hapus Semua TP',
+        `Yakin ingin menghapus semua <strong>${targetTps.length} TP</strong> beserta seluruh IKTP pada elemen <strong>${elemenLabels[elemenKey] || elemenKey}</strong>?`,
+        async () => {
+          for (const tp of targetTps) {
+            await dbDelete('tp_iktp', tp.id);
+          }
+          await loadActivePeriodData();
+          renderTpIktpModule(document.getElementById('appContent'));
+          showToast(`Semua TP pada ${elemenLabels[elemenKey] || elemenKey} berhasil dihapus!`, 'success');
+        }
+      );
+    }
+
     // ============================================================================
-    // MODUL 6, 7, 8: PENILAIAN CP (REGULER, BIMBINGAN, BIMBINGAN ORTU) + TAB PER TP
+    // MODUL 6, 7, 8: PENILAIAN CAPAIAN PEMBELAJARAN (AGAMA, JATI DIRI, SAINS)
     // ============================================================================
     function renderPenilaianCpModule(container, elemenKey, title) {
       const jenis = AppState.activeCpTab[elemenKey] || 'REGULER';
       const tps = AppState.tpList.filter(t => t.elemen === elemenKey);
-      if (!AppState.activeCpTpId) {
-        AppState.activeCpTpId = { AGAMA: '', JATI_DIRI: '', SAINS: '' };
-      }
 
       let selectedTpId = AppState.activeCpTpId[elemenKey];
       let activeTp = tps.find(t => t.id === selectedTpId) || tps[0];
