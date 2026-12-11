@@ -996,15 +996,11 @@
       measurementId: "G-6LNE3ZKWFM"
     };
 
-    const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
-      ? JSON.parse(__firebase_config)
-      : userFirebaseConfig;
-
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'himpaudi-kamla';
+    const firebaseConfig = userFirebaseConfig;
+    const appId = 'himpaudi-kamla';
 
     const fbApp = initializeApp(firebaseConfig);
     const fbAuth = getAuth(fbApp);
-    // Gunakan AutoDetectLongPolling agar tahan terhadap firewall/jaringan sekolah
     const fbDb = initializeFirestore(fbApp, {
       experimentalAutoDetectLongPolling: true
     });
@@ -1027,6 +1023,7 @@
     window.CloudSync = {
       ready: false,
       user: null,
+      lastError: '',
       unsubscribers: [],
 
       updateStatusBadge(isOnline, labelText) {
@@ -1041,64 +1038,88 @@
         }
       },
 
+      async ensureAuth() {
+        if (this.user) return this.user;
+        if (fbAuth.currentUser) {
+          this.user = fbAuth.currentUser;
+          return this.user;
+        }
+        const cred = await signInAnonymously(fbAuth);
+        this.user = cred.user;
+        return this.user;
+      },
+
       async pullAllFromCloud() {
-        if (!this.ready || !this.user) return 0;
+        await this.ensureAuth();
         let pulledCount = 0;
+        let lastErr = '';
+
         for (const storeName of CLOUD_STORES) {
+          // 1. Cek jalur artifacts/himpaudi-kamla/public/data/{storeName}
           try {
-            const colRef = collection(fbDb, 'artifacts', appId, 'public', 'data', storeName);
-            const snap = await getDocs(colRef);
-            for (const docSnap of snap.docs) {
+            const colRef1 = collection(fbDb, 'artifacts', appId, 'public', 'data', storeName);
+            const snap1 = await getDocs(colRef1);
+            for (const docSnap of snap1.docs) {
               const remoteData = docSnap.data();
-              if (remoteData && remoteData.id && typeof dbPutRawLocal === 'function') {
-                await dbPutRawLocal(storeName, remoteData);
-                pulledCount++;
+              if (remoteData) {
+                if (!remoteData.id) remoteData.id = docSnap.id;
+                if (typeof dbPutRawLocal === 'function') {
+                  await dbPutRawLocal(storeName, remoteData);
+                  pulledCount++;
+                }
               }
             }
-          } catch (e) {
-            console.warn(`Gagal menarik koleksi ${storeName}:`, e.message);
+          } catch (e1) {
+            lastErr = e1.message;
           }
+
+          // 2. Cek jalur root langsung /{storeName} (struktur awal Firebase)
+          try {
+            const colRef2 = collection(fbDb, storeName);
+            const snap2 = await getDocs(colRef2);
+            for (const docSnap of snap2.docs) {
+              const remoteData = docSnap.data();
+              if (remoteData) {
+                if (!remoteData.id) remoteData.id = docSnap.id;
+                if (typeof dbPutRawLocal === 'function') {
+                  await dbPutRawLocal(storeName, remoteData);
+                  pulledCount++;
+                }
+              }
+            }
+          } catch (e2) {
+            if (!lastErr) lastErr = e2.message;
+          }
+        }
+
+        if (lastErr && pulledCount === 0) {
+          this.lastError = lastErr;
+        } else {
+          this.lastError = '';
         }
         return pulledCount;
       },
 
       async init() {
         try {
-          let cred;
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            cred = await signInWithCustomToken(fbAuth, __initial_auth_token);
-          } else {
-            cred = await signInAnonymously(fbAuth);
-          }
-          this.user = cred.user;
-          if (!this.user) {
-            this.updateStatusBadge(false, 'Auth Belum Aktif');
-            return false;
-          }
-
-          // Uji koneksi baca-tulis ringan ke Firestore
-          const pingRef = doc(fbDb, 'artifacts', appId, 'public', 'data', 'app_meta', 'PING_CHECK');
-          await Promise.race([
-            getDoc(pingRef),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('FIRESTORE_NOT_READY')), 8000))
-          ]);
-
+          this.updateStatusBadge(false, 'Menghubungkan...');
+          await this.ensureAuth();
           this.ready = true;
           this.updateStatusBadge(true, 'Menarik Data...');
 
-          // Tarik seluruh data yang sudah tersimpan di Firebase terlebih dahulu sebelum layar dirender
-          await this.pullAllFromCloud();
+          const pulled = await this.pullAllFromCloud();
+          if (this.lastError && pulled === 0) {
+            this.updateStatusBadge(false, 'Cek Rules Firebase');
+            return false;
+          }
 
-          this.updateStatusBadge(true, 'Cloud Aktif');
+          this.updateStatusBadge(true, `Cloud Aktif (${pulled})`);
           this.startRealtimeListeners();
           return true;
         } catch (err) {
-          this.ready = false;
-          if (err && err.message === 'FIRESTORE_NOT_READY') {
-            this.updateStatusBadge(false, 'Timeout Jaringan');
-          } else {
-            this.updateStatusBadge(false, 'Cek Firestore Rules');
-          }
+          this.lastError = err.message || String(err);
+          console.warn('CloudSync init error:', err);
+          this.updateStatusBadge(false, 'Offline Lokal');
           return false;
         }
       },
@@ -1108,9 +1129,10 @@
       },
 
       async pushDoc(storeName, obj) {
-        if (!this.ready || !this.user || !obj || !obj.id) return false;
+        if (!obj || !obj.id) return false;
         if (!CLOUD_STORES.includes(storeName)) return false;
         try {
+          if (!this.ready) await this.init();
           this.updateStatusBadge(true, 'Menyimpan...');
           const safeId = this.sanitizeId(obj.id);
           const ref = doc(fbDb, 'artifacts', appId, 'public', 'data', storeName, safeId);
@@ -1118,6 +1140,7 @@
           this.updateStatusBadge(true, 'Cloud Aktif');
           return true;
         } catch (err) {
+          this.lastError = err.message;
           console.warn(`Gagal unggah ${storeName}/${obj.id} ke cloud:`, err);
           this.updateStatusBadge(false, 'Gagal Simpan Cloud');
           return false;
@@ -1517,6 +1540,7 @@
       narrativesMap: {},
       // State UI tab per modul
       activeCpTab: { AGAMA: 'REGULER', JATI_DIRI: 'REGULER', SAINS: 'REGULER' },
+      activeCpTpId: { AGAMA: '', JATI_DIRI: '', SAINS: '' },
       activeTpElemen: 'AGAMA',
       activeCeklisElemen: 'AGAMA',
       activeCeklisPilarKode: { AGAMA: 'PILAR_1', JATI_DIRI: 'JD_I', SAINS: 'SN_I' },
@@ -1726,7 +1750,6 @@
       }
       AppState.school = schProfile;
 
-      // Update Header & Sidebar Badges
       const headerNameEl = document.getElementById('headerSchoolName');
       if (headerNameEl) headerNameEl.textContent = `${schProfile.namaSekolah} • ${schProfile.kelompok || activeCls.className}`;
       const guruBadgeEl = document.getElementById('sidebarGuruBadge');
@@ -1734,18 +1757,15 @@
       const codeBadgeEl = document.getElementById('sidebarSchoolCodeBadge');
       if (codeBadgeEl) codeBadgeEl.textContent = schProfile.kelompok || activeCls.classId;
 
-      // Load Students
       const allStudents = await dbGetAll('students');
       AppState.students = allStudents
         .filter(s => s.periodId === scopedKey)
         .sort((a, b) => (Number(a.noUrut) || 0) - (Number(b.noUrut) || 0));
 
-      // Load Attendance
       const allAtt = await dbGetAll('attendance');
       AppState.attendanceMap = {};
       allAtt.filter(a => a.periodId === scopedKey).forEach(a => { AppState.attendanceMap[a.id] = a; });
 
-      // Load TP & IKTP (atau seed contoh awal jika kosong)
       const allTp = await dbGetAll('tp_iktp');
       let periodTps = allTp.filter(t => t.periodId === scopedKey).sort((a, b) => (Number(a.urutan) || 0) - (Number(b.urutan) || 0));
       if (periodTps.length === 0) {
@@ -1792,17 +1812,14 @@
       }
       AppState.tpList = periodTps;
 
-      // Load Assessments CP
       const allCp = await dbGetAll('assessments_cp');
       AppState.assessmentsCpMap = {};
       allCp.filter(c => c.periodId === scopedKey).forEach(c => { AppState.assessmentsCpMap[c.id] = c; });
 
-      // Load Checklists
       const allCk = await dbGetAll('checklists');
       AppState.checklistsMap = {};
       allCk.filter(c => c.periodId === scopedKey).forEach(c => { AppState.checklistsMap[c.id] = c; });
 
-      // Load Narratives
       const allNar = await dbGetAll('narratives_reports');
       AppState.narrativesMap = {};
       allNar.filter(n => n.periodId === scopedKey).forEach(n => { AppState.narrativesMap[n.id] = n; });
@@ -2231,7 +2248,7 @@
               <div class="stat-icon bg-info-subtle text-info"><i class="bi bi-check2-square"></i></div>
               <div>
                 <div class="text-muted small">Indikator Ceklis</div>
-                <div class="h4 fw-bold mb-0">74 Butir</div>
+                <div class="h4 fw-bold mb-0">152 Butir</div>
                 <small class="text-muted">Agama, JD, & Sains</small>
               </div>
             </div>
@@ -3026,15 +3043,25 @@
     }
 
     // ============================================================================
-    // MODUL 6, 7, 8: PENILAIAN CP (REGULER, BIMBINGAN, BIMBINGAN ORTU)
+    // MODUL 6, 7, 8: PENILAIAN CP (REGULER, BIMBINGAN, BIMBINGAN ORTU) + TAB PER TP
     // ============================================================================
     function renderPenilaianCpModule(container, elemenKey, title) {
       const jenis = AppState.activeCpTab[elemenKey] || 'REGULER';
       const tps = AppState.tpList.filter(t => t.elemen === elemenKey);
-      const allIktps = [];
-      tps.forEach(tp => {
-        (tp.iktpList || []).forEach(ik => allIktps.push({ ...ik, kodeTP: tp.kodeTP }));
-      });
+      if (!AppState.activeCpTpId) {
+        AppState.activeCpTpId = { AGAMA: '', JATI_DIRI: '', SAINS: '' };
+      }
+
+      let selectedTpId = AppState.activeCpTpId[elemenKey];
+      let activeTp = tps.find(t => t.id === selectedTpId) || tps[0];
+      if (activeTp) {
+        AppState.activeCpTpId[elemenKey] = activeTp.id;
+        selectedTpId = activeTp.id;
+      }
+
+      const activeIktps = activeTp
+        ? (activeTp.iktpList || []).map(ik => ({ ...ik, kodeTP: activeTp.kodeTP }))
+        : [];
       const scopedKey = getScopedPeriodKey();
 
       container.innerHTML = `
@@ -3058,9 +3085,38 @@
           </li>
         </ul>
 
+        ${tps.length > 0 ? `
+          <!-- SUB-TAB PER TUJUAN PEMBELAJARAN (TP) AGAR TABEL TIDAK MEMANJANG KE KANAN -->
+          <div class="d-flex flex-wrap gap-1 mb-3">
+            ${tps.map((tp, idx) => `
+              <button type="button" class="btn btn-sm ${tp.id === selectedTpId ? 'btn-danger fw-semibold shadow-sm' : 'btn-outline-secondary bg-white'}"
+                      title="${(tp.deskripsiTP || '').replace(/"/g, '&quot;')}"
+                      onclick="AppState.activeCpTpId['${elemenKey}']='${tp.id}'; renderCurrentModule();">
+                TP ${tp.kodeTP || (idx + 1)} (${(tp.iktpList || []).length} IKTP)
+              </button>
+            `).join('')}
+          </div>
+
+          ${activeTp ? `
+            <div class="card-modern p-3 mb-3">
+              <div class="fw-bold text-danger small mb-1">
+                <span class="badge bg-danger me-1">TP ${activeTp.kodeTP || ''}</span> ${activeTp.deskripsiTP || ''}
+              </div>
+              <div class="d-flex flex-column gap-1 small mt-2">
+                ${activeIktps.map((ik, i) => `
+                  <div class="py-1 border-bottom border-light">
+                    <span class="badge bg-danger-subtle text-danger me-1">${ik.kodeIKTP || `IKTP ${i + 1}`}</span>
+                    <span>${ik.deskripsiIKTP}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        ` : ''}
+
         <div class="card-modern p-3">
-          ${allIktps.length === 0 ? `
-            <div class="text-center py-4 text-muted">Belum ada IKTP pada elemen ini. Silakan tambah di menu <strong>5. TP dan IKTP</strong>.</div>
+          ${activeIktps.length === 0 ? `
+            <div class="text-center py-4 text-muted">Belum ada TP / IKTP pada elemen ini. Silakan tambah di menu <strong>5. TP dan IKTP</strong>.</div>
           ` : `
             <div class="table-responsive">
               <table class="table table-bordered table-sm table-custom align-middle mb-0">
@@ -3068,17 +3124,17 @@
                   <tr>
                     <th class="text-center" style="width:45px;">No</th>
                     <th style="min-width:185px;">Nama Peserta Didik</th>
-                    ${allIktps.map(ik => `<th class="text-center" style="min-width:110px;" title="${ik.deskripsiIKTP.replace(/"/g, '&quot;')}">${ik.kodeTP} • ${ik.kodeIKTP}</th>`).join('')}
+                    ${activeIktps.map(ik => `<th class="text-center" style="min-width:110px;" title="${ik.deskripsiIKTP.replace(/"/g, '&quot;')}">${ik.kodeTP} • ${ik.kodeIKTP}</th>`).join('')}
                   </tr>
                 </thead>
                 <tbody>
                   ${AppState.students.length === 0 ? `
-                    <tr><td colspan="${2 + allIktps.length}" class="text-center py-4 text-muted">Belum ada peserta didik.</td></tr>
+                    <tr><td colspan="${2 + activeIktps.length}" class="text-center py-4 text-muted">Belum ada peserta didik.</td></tr>
                   ` : AppState.students.map((s, idx) => `
                     <tr>
                       <td class="text-center">${idx + 1}</td>
                       <td class="fw-semibold">${s.namaLengkap}</td>
-                      ${allIktps.map(ik => {
+                      ${activeIktps.map(ik => {
                         const cpKey = `${scopedKey}_${s.id}_${elemenKey}_${jenis}_${ik.iktpId}`;
                         const val = AppState.assessmentsCpMap[cpKey]?.nilai || '';
                         return `
@@ -3206,21 +3262,40 @@
     // ============================================================================
     // MODUL BACKUP EXCEL & CLOUD SYNC
     // ============================================================================
-    function renderBackupExcelModule(container) {
+    async function renderBackupExcelModule(container) {
+      const allStudents = await dbGetAll('students');
+      const allSchools = await dbGetAll('schools');
+      const allProfiles = await dbGetAll('school_profile');
+
+      // Kelompokkan data siswa berdasarkan periodId (ruang sekolah/kelas) yang ada di database/cloud
+      const roomGroups = {};
+      allStudents.forEach(s => {
+        const key = s.periodId || 'UNKNOWN';
+        if (!roomGroups[key]) roomGroups[key] = [];
+        roomGroups[key].push(s);
+      });
+
+      const currentScopedKey = getScopedPeriodKey();
+
       container.innerHTML = `
         <div class="mb-3">
-          <h2 class="h4 fw-bold mb-1">Impor Excel & Backup Database (Lokal & Cloud)</h2>
-          <p class="text-muted small mb-0">Cadangkan seluruh data sekolah dan kelas Anda atau sinkronkan langsung ke server awan Firebase.</p>
+          <h2 class="h4 fw-bold mb-1">Impor Excel & Pemulihan Data Firebase Cloud</h2>
+          <p class="text-muted small mb-0">Kelola sinkronisasi Firebase (<code>himpaudi-kamla</code>) dan pulihkan data ruang kelas yang tersimpan di server awan.</p>
         </div>
 
-        <div class="row g-3">
+        <div class="row g-3 mb-3">
           <div class="col-md-6">
             <div class="card-modern p-4 h-100">
-              <h6 class="fw-bold text-success mb-2"><i class="bi bi-cloud-arrow-up-fill me-1"></i> Sinkronisasi Cloud Storage (himpaudi-kamla)</h6>
-              <p class="small text-muted">Status saat ini: <strong>${window.CloudSync?.ready ? 'Terhubung & Aktif (Cloud Aktif)' : 'Mode Offline Lokal'}</strong>. Gunakan tombol di bawah untuk memastikan seluruh data lokal terunggah ke awan.</p>
-              <button class="btn btn-success btn-sm fw-semibold" onclick="triggerManualCloudUpload()">
-                <i class="bi bi-cloud-upload me-1"></i> Unggah Semua Data Lokal ke Cloud Sekarang
-              </button>
+              <h6 class="fw-bold text-success mb-2"><i class="bi bi-cloud-arrow-down-fill me-1"></i> Tarik & Sinkronkan Ulang dari Firebase</h6>
+              <p class="small text-muted">Status saat ini: <strong>${window.CloudSync?.ready ? 'Terhubung & Aktif (himpaudi-kamla)' : 'Mode Offline Lokal'}</strong>. Klik untuk menarik ulang seluruh data terbaru dari server Firebase.</p>
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary btn-sm fw-semibold" onclick="triggerManualCloudPull()">
+                  <i class="bi bi-cloud-download me-1"></i> Tarik Data dari Firebase Sekarang
+                </button>
+                <button class="btn btn-outline-success btn-sm fw-semibold" onclick="triggerManualCloudUpload()">
+                  <i class="bi bi-cloud-upload me-1"></i> Unggah Data Lokal ke Firebase
+                </button>
+              </div>
             </div>
           </div>
           <div class="col-md-6">
@@ -3239,117 +3314,173 @@
             </div>
           </div>
         </div>
+
+        <!-- DETEKSI RUANG DATA YANG TERSIMPAN DI FIREBASE -->
+        <div class="card-modern p-4">
+          <h6 class="fw-bold text-dark mb-2"><i class="bi bi-hdd-network-fill text-primary me-1"></i> Daftar Ruang Data Tersimpan di Firebase (${allStudents.length} Total Anak Ditemukan)</h6>
+          <p class="small text-muted mb-3">Jika data Anda sebelumnya tersimpan di kode ruang kelas yang berbeda, klik <strong>"Pindahkan ke Kelas Aktif Ini"</strong> agar langsung muncul di ruang kerja Anda sekarang.</p>
+          <div class="table-responsive">
+            <table class="table table-bordered table-sm align-middle small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Kode Ruang (Sekolah • Kelas • Periode)</th>
+                  <th>Nama Sekolah / Kelas</th>
+                  <th class="text-center">Jumlah Anak</th>
+                  <th class="text-center">Status / Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${Object.keys(roomGroups).length === 0 ? `
+                  <tr><td colspan="4" class="text-center py-3 text-muted">Belum ada data peserta didik di Firebase. Coba klik tombol <strong>Tarik Data dari Firebase Sekarang</strong> di atas.</td></tr>
+                ` : Object.entries(roomGroups).map(([rKey, list]) => {
+                  const prof = allProfiles.find(p => p.id === rKey || p.periodId === rKey);
+                  const isCurrent = rKey === currentScopedKey;
+                  return `
+                    <tr>
+                      <td><code>${rKey}</code></td>
+                      <td>${prof ? `${prof.namaSekolah} • ${prof.kelompok}` : (allSchools[0]?.namaSekolah || 'Satuan PAUD')}</td>
+                      <td class="text-center fw-bold">${list.length} Anak</td>
+                      <td class="text-center">
+                        ${isCurrent
+                          ? '<span class="badge bg-success">Sedang Aktif</span>'
+                          : `<button class="btn btn-warning btn-sm fw-semibold py-0 px-2" onclick="migrateRoomDataToCurrent('${rKey}')">Pindahkan ke Kelas Aktif Ini</button>`
+                        }
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
       `;
+    }
+
+    async function triggerManualCloudPull() {
+      if (!window.CloudSync) return;
+      showToast('Menghubungkan ke server Firebase himpaudi-kamla...', 'info');
+      const ok = await window.CloudSync.init();
+      const count = await window.CloudSync.pullAllFromCloud();
+      await loadActivePeriodData();
+      renderCurrentModule();
+      if (count > 0) {
+        showToast(`Berhasil menarik ${count} dokumen data dari Firebase!`, 'success');
+      } else if (window.CloudSync.lastError) {
+        showToast(`Kendala Firebase: ${window.CloudSync.lastError}`, 'danger');
+      } else if (ok) {
+        showToast('Terhubung ke Firebase, namun belum ada dokumen tersimpan di koleksi.', 'warning');
+      } else {
+        showToast('Gagal terhubung ke Firebase. Periksa koneksi internet atau Firestore Rules.', 'danger');
+      }
     }
 
     async function triggerManualCloudUpload() {
       if (!window.CloudSync) return;
-      const count = await window.CloudSync.uploadAllLocalToCloud();
-      if (count > 0) {
-        showToast(`Berhasil menyinkronkan ${count} rekaman data ke Cloud Storage!`, 'success');
+      await window.CloudSync.init();
+      const total = await window.CloudSync.uploadAllLocalToCloud();
+      showToast(`Berhasil mengunggah ${total} dokumen ke Firebase himpaudi-kamla!`, 'success');
+    }
+
+    async function migrateRoomDataToCurrent(oldKey) {
+      const newKey = getScopedPeriodKey();
+      if (!oldKey || oldKey === newKey) return;
+      showToast('Memindahkan seluruh data ke ruang kelas aktif...', 'info');
+
+      const scopedStores = ['students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'pilar_assessments', 'narratives_reports'];
+      let moved = 0;
+      for (const st of scopedStores) {
+        const items = await dbGetAll(st);
+        for (const item of items) {
+          if (item.periodId === oldKey) {
+            const updated = { ...item, periodId: newKey };
+            if (typeof updated.id === 'string' && updated.id.includes(oldKey)) {
+              updated.id = updated.id.replace(oldKey, newKey);
+            }
+            await dbPut(st, updated);
+            moved++;
+          }
+        }
       }
+
+      const oldProfile = await dbGetById('school_profile', oldKey);
+      if (oldProfile) {
+        await dbPut('school_profile', { ...oldProfile, id: newKey, periodId: newKey });
+      }
+
+      await loadActivePeriodData();
+      renderCurrentModule();
+      showToast(`Berhasil memulihkan ${moved} data ke ruang kelas aktif ini!`, 'success');
     }
 
     // ============================================================================
     // MODUL 9: CEKLIS KARAKTER PERMANEN (AGAMA, JATI DIRI, & SAINS) - PER PILAR / SUB-ELEMEN
     // ============================================================================
     function renderCeklisModule(container) {
-      const activeEl = AppState.activeCeklisElemen || 'AGAMA';
-      const groups = AppState.ceklisKarakterMaster[activeEl] || [];
-      if (!AppState.showCeklisIndikator) {
-        AppState.showCeklisIndikator = { AGAMA: true, JATI_DIRI: true, SAINS: true };
-      }
-      if (!AppState.activeCeklisPilarKode) {
-        AppState.activeCeklisPilarKode = { AGAMA: 'PILAR_1', JATI_DIRI: 'JD_I', SAINS: 'SN_I' };
-      }
-      const isShown = AppState.showCeklisIndikator[activeEl] !== false;
-      const scopedKey = getScopedPeriodKey();
-
-      // Pastikan sub-tab pilar/sub-elemen aktif valid untuk elemen ini
-      let selectedPilarKode = AppState.activeCeklisPilarKode[activeEl];
+      const el = AppState.activeCeklisElemen || 'AGAMA';
+      const groups = AppState.ceklisKarakterMaster[el] || [];
+      let selectedPilarKode = AppState.activeCeklisPilarKode[el] || groups[0]?.pilarKode;
       let activeGroup = groups.find(g => g.pilarKode === selectedPilarKode) || groups[0];
       if (activeGroup) {
-        AppState.activeCeklisPilarKode[activeEl] = activeGroup.pilarKode;
-        selectedPilarKode = activeGroup.pilarKode;
+        AppState.activeCeklisPilarKode[el] = activeGroup.pilarKode;
       }
-
-      const activeIndicators = activeGroup ? (activeGroup.indikator || []) : [];
-
-      const tabLabels = [
-        { key: 'AGAMA', label: '1. Ceklis Nilai Agama', count: (AppState.ceklisKarakterMaster.AGAMA || []).reduce((a, g) => a + g.indikator.length, 0) },
-        { key: 'JATI_DIRI', label: '2. Ceklis Jati Diri', count: (AppState.ceklisKarakterMaster.JATI_DIRI || []).reduce((a, g) => a + g.indikator.length, 0) },
-        { key: 'SAINS', label: '3. Ceklis Literasi & STEAM (Sains)', count: (AppState.ceklisKarakterMaster.SAINS || []).reduce((a, g) => a + g.indikator.length, 0) }
-      ];
-
-      const getShortGroupLabel = (grp, idx) => {
-        if (grp.pilarNama.includes(':')) {
-          return grp.pilarNama.split(':')[0];
-        }
-        const romawi = ['Sub-Elemen I', 'Sub-Elemen II', 'Sub-Elemen III', 'Sub-Elemen IV', 'Sub-Elemen V', 'Sub-Elemen VI', 'Sub-Elemen VII'];
-        return romawi[idx] || `Bagian ${idx + 1}`;
-      };
+      const showIndikator = AppState.showCeklisIndikator[el] !== false;
+      const scopedKey = getScopedPeriodKey();
 
       container.innerHTML = `
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
           <div>
-            <h2 class="h4 fw-bold mb-1">9. Ceklis Karakter (Nilai Agama, Jati Diri, & Literasi/STEAM)</h2>
-            <p class="text-muted small mb-0">Pilih elemen utama lalu pilih bagian pilar/sub-elemen agar pengisian ceklis lebih ringkas dan tidak memanjang ke samping.</p>
+            <h2 class="h4 fw-bold mb-1">9. Ceklis Karakter & Perilaku Anak (152 Butir Indikator)</h2>
+            <p class="text-muted small mb-0">Pilih status ketercapaian perilaku anak: <strong>BM</strong> (Belum Muncul), <strong>KM</strong> (Kadang Muncul), <strong>SM</strong> (Sering Muncul), <strong>K</strong> (Konsisten).</p>
           </div>
-          <div class="d-flex flex-wrap align-items-center gap-2">
-            <button type="button" class="btn ${isShown ? 'btn-warning text-dark' : 'btn-primary'} btn-sm fw-semibold shadow-sm"
-                    onclick="toggleCeklisIndikatorVisibility('${activeEl}')">
-              <i class="bi ${isShown ? 'bi-eye-slash-fill' : 'bi-eye-fill'} me-1"></i>
-              ${isShown ? 'Sembunyikan Indikator Ceklis' : 'Tampilkan Indikator Ceklis'}
-            </button>
-            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
-              <i class="bi bi-lock-fill me-1"></i> Indikator Ceklis Baku
-            </span>
-          </div>
+          <button class="btn btn-outline-secondary btn-sm" onclick="toggleCeklisIndikatorVisibility('${el}')">
+            <i class="bi ${showIndikator ? 'bi-eye-slash' : 'bi-eye'} me-1"></i> ${showIndikator ? 'Sembunyikan Keterangan Indikator' : 'Tampilkan Keterangan Indikator'}
+          </button>
         </div>
 
-        <!-- TAB UTAMA: AGAMA / JATI DIRI / SAINS -->
         <ul class="nav nav-pills gap-2 mb-3">
-          ${tabLabels.map(t => `
-            <li class="nav-item">
-              <button class="nav-link ${activeEl === t.key ? 'active' : 'bg-white border text-dark'} rounded-3 small fw-semibold"
-                      onclick="AppState.activeCeklisElemen='${t.key}'; renderCeklisModule(document.getElementById('appContent'));">
-                ${t.label} <span class="badge ${activeEl === t.key ? 'bg-white text-primary' : 'bg-secondary-subtle text-dark'} ms-1">${t.count}</span>
-              </button>
-            </li>
-          `).join('')}
+          <li class="nav-item">
+            <button class="nav-link ${el === 'AGAMA' ? 'active' : 'bg-white border text-dark'} small fw-semibold"
+                    onclick="AppState.activeCeklisElemen='AGAMA'; renderCeklisModule(document.getElementById('appContent'));">
+              A. Nilai Agama & 9 Pilar Karakter (12 Kelompok)
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link ${el === 'JATI_DIRI' ? 'active' : 'bg-white border text-dark'} small fw-semibold"
+                    onclick="AppState.activeCeklisElemen='JATI_DIRI'; renderCeklisModule(document.getElementById('appContent'));">
+              B. Jati Diri (4 Sub-Elemen)
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link ${el === 'SAINS' ? 'active' : 'bg-white border text-dark'} small fw-semibold"
+                    onclick="AppState.activeCeklisElemen='SAINS'; renderCeklisModule(document.getElementById('appContent'));">
+              C. Literasi & STEAM (7 Sub-Elemen)
+            </button>
+          </li>
         </ul>
 
-        <!-- SUB-TAB PILAR / SUB-ELEMEN (RINGKAS SEPERTI MENU 11) -->
         <div class="d-flex flex-wrap gap-1 mb-3">
-          ${groups.map((grp, gIdx) => `
-            <button type="button" class="btn btn-sm ${grp.pilarKode === selectedPilarKode ? 'btn-danger fw-semibold shadow-sm' : 'btn-outline-secondary bg-white'}"
-                    title="${grp.pilarNama.replace(/"/g, '&quot;')}"
-                    onclick="AppState.activeCeklisPilarKode['${activeEl}']='${grp.pilarKode}'; renderCeklisModule(document.getElementById('appContent'));">
-              ${getShortGroupLabel(grp, gIdx)} (${(grp.indikator || []).length})
+          ${groups.map(g => `
+            <button type="button" class="btn btn-sm ${g.pilarKode === activeGroup?.pilarKode ? 'btn-primary fw-semibold' : 'btn-outline-secondary bg-white'}"
+                    onclick="AppState.activeCeklisPilarKode['${el}']='${g.pilarKode}'; renderCeklisModule(document.getElementById('appContent'));">
+              ${g.pilarNama.split(':')[0]}
             </button>
           `).join('')}
         </div>
 
         ${activeGroup ? `
-          ${isShown ? `
-            <div class="card-modern p-3 mb-3">
-              <div class="d-flex align-items-center justify-content-between mb-2">
-                <div class="fw-bold text-danger small">${activeGroup.pilarNama}</div>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:0.75rem;"
-                        onclick="toggleCeklisIndikatorVisibility('${activeEl}')">
-                  <i class="bi bi-chevron-up me-1"></i> Sembunyikan
-                </button>
-              </div>
-              <div class="d-flex flex-column gap-1 small">
-                ${activeIndicators.map((ind, idx) => `
+          <div class="card-modern p-3 mb-3">
+            <div class="fw-bold text-primary small mb-1">${activeGroup.pilarNama}</div>
+            ${showIndikator ? `
+              <div class="d-flex flex-column gap-1 small mt-2">
+                ${activeGroup.indikator.map(ind => `
                   <div class="py-1 border-bottom border-light">
-                    <span class="badge bg-danger-subtle text-danger me-1">Indikator ${idx + 1}</span>
+                    <span class="badge bg-primary-subtle text-primary me-1">${ind.ckId}</span>
                     <span>${ind.teks}</span>
                   </div>
                 `).join('')}
               </div>
-            </div>
-          ` : ''}
+            ` : ''}
+          </div>
 
           <div class="card-modern p-3">
             <div class="table-responsive">
@@ -3357,29 +3488,29 @@
                 <thead>
                   <tr>
                     <th class="text-center" style="width:45px;">No</th>
-                    <th style="min-width:190px;">Nama Peserta Didik</th>
-                    ${activeIndicators.map((ind, i) => `<th class="text-center" style="min-width:105px;" title="${ind.teks.replace(/"/g, '&quot;')}">Indikator ${i + 1}</th>`).join('')}
+                    <th style="min-width:185px;">Nama Peserta Didik</th>
+                    ${activeGroup.indikator.map(ind => `<th class="text-center" style="min-width:85px;" title="${ind.teks.replace(/"/g, '&quot;')}">${ind.ckId}</th>`).join('')}
                   </tr>
                 </thead>
                 <tbody>
                   ${AppState.students.length === 0 ? `
-                    <tr><td colspan="${2 + activeIndicators.length}" class="text-center py-4 text-muted">Belum ada peserta didik aktif.</td></tr>
-                  ` : AppState.students.map((s, sIdx) => `
+                    <tr><td colspan="${2 + activeGroup.indikator.length}" class="text-center py-4 text-muted">Belum ada peserta didik.</td></tr>
+                  ` : AppState.students.map((s, idx) => `
                     <tr>
-                      <td class="text-center">${sIdx + 1}</td>
+                      <td class="text-center">${idx + 1}</td>
                       <td class="fw-semibold">${s.namaLengkap}</td>
-                      ${activeIndicators.map(ind => {
-                        const ckKey = `${scopedKey}_${s.id}_${activeEl}_${ind.ckId}`;
-                        const curVal = AppState.checklistsMap[ckKey]?.kategori || '';
+                      ${activeGroup.indikator.map(ind => {
+                        const ckKey = `${scopedKey}_${s.id}_${el}_${ind.ckId}`;
+                        const val = AppState.checklistsMap[ckKey]?.kategori || '';
                         return `
                           <td class="p-1">
                             <select class="form-select form-select-sm text-center fw-semibold"
-                                    onchange="saveCeklisItem('${s.id}', '${activeEl}', '${ind.ckId}', this.value)">
-                              <option value="" ${curVal === '' ? 'selected' : ''}>-</option>
-                              <option value="BM" ${curVal === 'BM' ? 'selected' : ''}>BM</option>
-                              <option value="KM" ${curVal === 'KM' ? 'selected' : ''}>KM</option>
-                              <option value="SM" ${curVal === 'SM' ? 'selected' : ''}>SM</option>
-                              <option value="K" ${curVal === 'K' ? 'selected' : ''}>K</option>
+                                    onchange="saveCeklisItem('${s.id}','${el}','${ind.ckId}',this.value)">
+                              <option value="" ${val === '' ? 'selected' : ''}>-</option>
+                              <option value="BM" ${val === 'BM' ? 'selected' : ''}>BM</option>
+                              <option value="KM" ${val === 'KM' ? 'selected' : ''}>KM</option>
+                              <option value="SM" ${val === 'SM' ? 'selected' : ''}>SM</option>
+                              <option value="K" ${val === 'K' ? 'selected' : ''}>K</option>
                             </select>
                           </td>
                         `;
@@ -3394,138 +3525,191 @@
       `;
     }
 
-    async function addPilarIndikatorPrompt(kodePilar) {
-      const pilarObj = AppState.pilarMaster.find(p => p.kodePilar === kodePilar);
-      if (!pilarObj) return;
-      const newIndId = `${kodePilar}_CUSTOM_${Date.now()}`;
-      pilarObj.indikatorList.push({
-        indId: newIndId,
-        teks: `Indikator ${pilarObj.indikatorList.length + 1} (Klik ikon pensil untuk mengubah teks indikator)`
-      });
-      await dbPut('pilar_master', pilarObj);
-      renderPilar9Module(document.getElementById('appContent'));
-      showToast('Indikator baru ditambahkan. Klik ikon pensil untuk mengedit teksnya.', 'success');
-    }
+    // ============================================================================
+    // MODUL 11: RAPOR AKHIR & NARASI OTOMATIS + CETAK PDF
+    // ============================================================================
+    async function regenerateStudentNarratives(studentId) {
+      const s = AppState.students.find(st => st.id === studentId);
+      if (!s) return;
+      const panggilan = s.namaPanggilan || s.namaLengkap.split(' ')[0];
+      const scopedKey = getScopedPeriodKey();
 
-    async function editPilarIndikatorPrompt(kodePilar, indId) {
-      const pilarObj = AppState.pilarMaster.find(p => p.kodePilar === kodePilar);
-      const indObj = pilarObj?.indikatorList.find(i => i.indId === indId);
-      if (!indObj) return;
-      const modalBody = document.getElementById('confirmModalBody');
-      document.getElementById('confirmModalTitle').textContent = 'Edit Teks Indikator Pilar';
-      modalBody.innerHTML = `
-        <label class="form-label small fw-semibold">Deskripsi Indikator:</label>
-        <textarea id="editPilarIndTextArea" class="form-control" rows="3">${indObj.teks}</textarea>
-      `;
-      const yesBtn = document.getElementById('confirmModalYesBtn');
-      const newBtn = yesBtn.cloneNode(true);
-      newBtn.className = 'btn btn-primary rounded-3';
-      newBtn.textContent = 'Simpan Perubahan';
-      yesBtn.parentNode.replaceChild(newBtn, yesBtn);
-      newBtn.addEventListener('click', async () => {
-        const updatedText = document.getElementById('editPilarIndTextArea')?.value.trim();
-        if (updatedText) {
-          indObj.teks = updatedText;
-          await dbPut('pilar_master', pilarObj);
-          renderPilar9Module(document.getElementById('appContent'));
-          showToast('Teks indikator pilar berhasil diperbarui!', 'success');
+      const buildNarasi = (elemenKey, pembuka) => {
+        const tps = AppState.tpList.filter(t => t.elemen === elemenKey);
+        const konsistenList = [];
+        const berkembangList = [];
+        tps.forEach(tp => (tp.iktpList || []).forEach(ik => {
+          let val = '';
+          ['REGULER', 'BIMBINGAN', 'BIMBINGAN_ORTU'].forEach(j => {
+            const k = `${scopedKey}_${s.id}_${elemenKey}_${j}_${ik.iktpId}`;
+            if (AppState.assessmentsCpMap[k]?.nilai) val = AppState.assessmentsCpMap[k].nilai;
+          });
+          const kalimat = ik.deskripsiIKTP.replace(/^Anak\s+/i, '').replace(/\.$/, '');
+          if (val === 'K' || val === 'SM') konsistenList.push(kalimat);
+          else if (val === 'KM' || val === 'BM') berkembangList.push(kalimat);
+        }));
+
+        let teks = `Pada semester ini, ananda ${panggilan} ${pembuka}. `;
+        if (konsistenList.length > 0) {
+          teks += `Ananda telah menunjukkan perkembangan yang sangat baik dan konsisten dalam hal ${konsistenList.join(', ')}. `;
         }
-        bootstrap.Modal.getInstance(document.getElementById('confirmModal'))?.hide();
-      });
-      new bootstrap.Modal(document.getElementById('confirmModal')).show();
+        if (berkembangList.length > 0) {
+          teks += `Ke depannya, guru dan orang tua dapat terus mendampingi serta memotivasi ananda agar semakin terbiasa dalam ${berkembangList.join(', ')}.`;
+        }
+        return teks.trim();
+      };
+
+      const narKey = `${scopedKey}_${s.id}`;
+      const existing = AppState.narrativesMap[narKey] || { id: narKey, periodId: scopedKey, studentId: s.id };
+      existing.narasiAgama = buildNarasi('AGAMA', 'menunjukkan antusiasme dalam mengenal nilai-nilai agama dan budi pekerti sehari-hari');
+      existing.narasiJatiDiri = buildNarasi('JATI_DIRI', 'mampu mengenali jati diri, mengelola emosi secara positif, serta berinteraksi dengan teman sebaya');
+      existing.narasiSains = buildNarasi('SAINS', 'menunjukkan rasa ingin tahu yang tinggi dalam kegiatan literasi, pramatematika, dan eksplorasi lingkungan');
+      existing.refleksiOrtu = existing.refleksiOrtu || '';
+      AppState.narrativesMap[narKey] = existing;
+      await dbPut('narratives_reports', existing);
     }
 
-    function deletePilarIndikator(kodePilar, indId) {
-      const pilarObj = AppState.pilarMaster.find(p => p.kodePilar === kodePilar);
-      if (!pilarObj || pilarObj.indikatorList.length <= 1) {
-        showToast('Minimal harus tersisa 1 indikator pada pilar ini.', 'warning');
+    function renderRaporAkhirModule(container) {
+      if (AppState.students.length === 0) {
+        container.innerHTML = `<div class="card-modern p-4 text-center text-muted">Belum ada peserta didik untuk dicetak rapornya.</div>`;
         return;
       }
-      showConfirmModal(
-        'Hapus Indikator Pilar',
-        'Yakin ingin menghapus indikator ini dari pilar?',
-        async () => {
-          pilarObj.indikatorList = pilarObj.indikatorList.filter(i => i.indId !== indId);
-          await dbPut('pilar_master', pilarObj);
-          renderPilar9Module(document.getElementById('appContent'));
-          showToast('Indikator berhasil dihapus.', 'info');
-        }
-      );
-    }
-
-    async function savePilarAssessment(studentId, kodePilar, indId, skor) {
-      const scopedKey = getScopedPeriodKey();
-      const pKey = `${scopedKey}_${studentId}_${kodePilar}_${indId}`;
-      const obj = { id: pKey, periodId: scopedKey, studentId, kodePilar, indId, skor };
-      AppState.pilarAssessmentsMap[pKey] = obj;
-      await dbPut('pilar_assessments', obj);
-    }
-
-    // ============================================================================
-    // MODUL 12: LAPORAN 9 PILAR PER ANAK
-    // ============================================================================
-    function renderLaporanPilarModule(container) {
-      if (!AppState.selectedPilarReportStudentId && AppState.students.length > 0) {
-        AppState.selectedPilarReportStudentId = AppState.students[0].id;
+      if (!AppState.selectedRaporStudentId || !AppState.students.some(s => s.id === AppState.selectedRaporStudentId)) {
+        AppState.selectedRaporStudentId = AppState.students[0].id;
       }
-      const student = AppState.students.find(s => s.id === AppState.selectedPilarReportStudentId);
+      const s = AppState.students.find(st => st.id === AppState.selectedRaporStudentId);
+      const sch = AppState.school || {};
+      const periodObj = AppState.periods.find(p => p.id === AppState.activePeriodId) || { tahunPelajaran: '2025/2026', semester: 'Ganjil' };
       const scopedKey = getScopedPeriodKey();
+      const narKey = `${scopedKey}_${s.id}`;
+      const nar = AppState.narrativesMap[narKey] || { narasiAgama: '', narasiJatiDiri: '', narasiSains: '', refleksiOrtu: '' };
+      const att = AppState.attendanceMap[`${scopedKey}_${s.id}`]?.rekap || { totalS: 0, totalI: 0, totalA: 0 };
 
       container.innerHTML = `
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 no-print">
           <div>
-            <h2 class="h4 fw-bold mb-1">12. Laporan Perkembangan 9 Pilar Karakter</h2>
-            <p class="text-muted small mb-0">Rekap profil karakter peserta didik untuk Pilar 1–9, Pilar K4, dan A.2.</p>
+            <h2 class="h4 fw-bold mb-1">11. Rapor Akhir & Narasi Perkembangan Anak</h2>
+            <p class="text-muted small mb-0">Pilih nama peserta didik, susun atau sunting narasi, lalu klik Cetak PDF.</p>
           </div>
-          <div class="d-flex gap-2">
-            <select class="form-select form-select-sm fw-semibold" style="width:230px;"
-                    onchange="AppState.selectedPilarReportStudentId=this.value; renderLaporanPilarModule(document.getElementById('appContent'));">
-              ${AppState.students.map((s, i) => `<option value="${s.id}" ${s.id === AppState.selectedPilarReportStudentId ? 'selected' : ''}>${i + 1}. ${s.namaLengkap}</option>`).join('')}
+          <div class="d-flex flex-wrap gap-2">
+            <select class="form-select form-select-sm fw-bold" style="width:auto;"
+                    onchange="AppState.selectedRaporStudentId=this.value; renderRaporAkhirModule(document.getElementById('appContent'));">
+              ${AppState.students.map(st => `<option value="${st.id}" ${st.id === s.id ? 'selected' : ''}>${st.noUrut}. ${st.namaLengkap}</option>`).join('')}
             </select>
-            <button class="btn btn-primary btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i> Cetak</button>
+            <button class="btn btn-outline-primary btn-sm fw-semibold" onclick="regenerateStudentNarratives('${s.id}').then(()=>renderRaporAkhirModule(document.getElementById('appContent')))">
+              <i class="bi bi-magic me-1"></i> Susun Narasi Otomatis
+            </button>
+            <button class="btn btn-primary btn-sm fw-semibold" onclick="window.print()">
+              <i class="bi bi-printer-fill me-1"></i> Cetak / Simpan PDF
+            </button>
           </div>
         </div>
 
-        ${!student ? `<div class="card-modern p-4 text-center text-muted">Belum ada peserta didik.</div>` : `
-          <div class="card-modern p-4">
-            <h5 class="fw-bold text-center mb-3">LAPORAN PERKEMBANGAN 9 PILAR KARAKTER — ${student.namaLengkap.toUpperCase()}</h5>
-            <div class="table-responsive">
-              <table class="table table-bordered table-sm small align-middle mb-0">
-                <thead class="table-light">
-                  <tr>
-                    <th style="width:28%;">Pilar Karakter</th>
-                    <th>Indikator Karakter</th>
-                    <th class="text-center" style="width:90px;">Capaian</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${AppState.pilarMaster.map(p => p.indikatorList.map((ind, idx) => {
-                    const pKey = `${scopedKey}_${student.id}_${p.kodePilar}_${ind.indId}`;
-                    const skor = AppState.pilarAssessmentsMap[pKey]?.skor || '-';
-                    return `
-                      <tr>
-                        ${idx === 0 ? `<td rowspan="${p.indikatorList.length}" class="fw-semibold bg-light">${p.namaPilar}</td>` : ''}
-                        <td>${ind.teks}</td>
-                        <td class="text-center fw-bold">${skor}</td>
-                      </tr>
-                    `;
-                  }).join('')).join('')}
-                </tbody>
-              </table>
+        <div class="rapor-page">
+          <div>
+            <div class="text-center border-bottom border-2 border-dark pb-2 mb-3">
+              <h5 class="fw-bold mb-0 text-uppercase">LAPORAN CAPAIAN PERKEMBANGAN PESERTA DIDIK PAUD</h5>
+              <div class="fw-bold">${sch.namaSekolah || 'SATUAN PAUD'}</div>
+              <small class="text-muted">${sch.alamat || ''} Kec. ${sch.kecamatan || 'Kampung Laut'} Kab. ${sch.kabupaten || 'Cilacap'}</small>
+            </div>
+
+            <div class="row g-2 small mb-3">
+              <div class="col-6">
+                <table class="table table-sm table-borderless mb-0">
+                  <tr><td style="width:130px;">Nama Anak</td><td class="fw-bold">: ${s.namaLengkap}</td></tr>
+                  <tr><td>No. Induk / NISN</td><td>: ${s.noInduk} / ${s.nisn || '-'}</td></tr>
+                  <tr><td>Kelompok / Usia</td><td>: ${sch.kelompok || '-'}</td></tr>
+                </table>
+              </div>
+              <div class="col-6">
+                <table class="table table-sm table-borderless mb-0">
+                  <tr><td style="width:130px;">Tahun Pelajaran</td><td>: ${periodObj.tahunPelajaran}</td></tr>
+                  <tr><td>Semester</td><td>: ${periodObj.semester}</td></tr>
+                  <tr><td>Guru Kelas</td><td>: ${sch.namaGuru || '-'}</td></tr>
+                </table>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <div class="fw-bold bg-light px-2 py-1 border rounded-top small">1. Nilai Agama dan Budi Pekerti</div>
+              <textarea class="form-control rapor-textarea-compact rounded-0 rounded-bottom" rows="4"
+                        onchange="saveRaporField('${s.id}','narasiAgama',this.value)">${nar.narasiAgama || ''}</textarea>
+            </div>
+
+            <div class="mb-3">
+              <div class="fw-bold bg-light px-2 py-1 border rounded-top small">2. Jati Diri</div>
+              <textarea class="form-control rapor-textarea-compact rounded-0 rounded-bottom" rows="4"
+                        onchange="saveRaporField('${s.id}','narasiJatiDiri',this.value)">${nar.narasiJatiDiri || ''}</textarea>
+            </div>
+
+            <div class="mb-3">
+              <div class="fw-bold bg-light px-2 py-1 border rounded-top small">3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni</div>
+              <textarea class="form-control rapor-textarea-compact rounded-0 rounded-bottom" rows="4"
+                        onchange="saveRaporField('${s.id}','narasiSains',this.value)">${nar.narasiSains || ''}</textarea>
+            </div>
+
+            <div class="row g-3 small mb-3">
+              <div class="col-md-5">
+                <table class="table table-bordered table-sm mb-0">
+                  <thead class="table-light"><tr><th colspan="2" class="text-center">Ketidakhadiran</th></tr></thead>
+                  <tbody>
+                    <tr><td>Sakit (S)</td><td class="text-center fw-bold" style="width:70px;">${att.totalS} hari</td></tr>
+                    <tr><td>Izin (I)</td><td class="text-center fw-bold">${att.totalI} hari</td></tr>
+                    <tr><td>Tanpa Keterangan (A)</td><td class="text-center fw-bold">${att.totalA} hari</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="col-md-7">
+                <div class="fw-bold mb-1">Refleksi & Catatan Orang Tua:</div>
+                <textarea class="form-control form-control-sm" rows="3" placeholder="Diisi oleh orang tua / wali..."
+                          onchange="saveRaporField('${s.id}','refleksiOrtu',this.value)">${nar.refleksiOrtu || ''}</textarea>
+              </div>
             </div>
           </div>
-        `}
+
+          <div class="row text-center small mt-4 pt-2">
+            <div class="col-4">
+              <div>Mengetahui,</div>
+              <div>Orang Tua / Wali</div>
+              <div style="height:55px;"></div>
+              <div class="fw-bold text-decoration-underline">( .................................... )</div>
+            </div>
+            <div class="col-4">
+              <div>Mengetahui,</div>
+              <div>Kepala ${sch.namaSekolah || 'Satuan PAUD'}</div>
+              <div style="height:55px;"></div>
+              <div class="fw-bold text-decoration-underline">${sch.namaKepsek || '....................................'}</div>
+              <div>NIP. ${sch.nipKepsek || '-'}</div>
+            </div>
+            <div class="col-4">
+              <div>${sch.kecamatan || 'Kampung Laut'}, ${sch.tanggalLaporan || '....................'}</div>
+              <div>Guru Kelas</div>
+              <div style="height:55px;"></div>
+              <div class="fw-bold text-decoration-underline">${sch.namaGuru || '....................................'}</div>
+              <div>NIP. ${sch.nipGuru || '-'}</div>
+            </div>
+          </div>
+        </div>
       `;
     }
 
+    async function saveRaporField(studentId, field, value) {
+      const scopedKey = getScopedPeriodKey();
+      const narKey = `${scopedKey}_${studentId}`;
+      const existing = AppState.narrativesMap[narKey] || { id: narKey, periodId: scopedKey, studentId };
+      existing[field] = value;
+      AppState.narrativesMap[narKey] = existing;
+      await dbPut('narratives_reports', existing);
+    }
+
     // ============================================================================
-    // MODUL BACKUP & EKSPOR DATABASE JSON
+    // BACKUP & RESTORE JSON LENGKAP
     // ============================================================================
     async function exportFullDatabaseJson() {
-      const storeNames = ['schools', 'periods', 'school_profile', 'students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'pilar_master', 'pilar_assessments', 'narratives_reports', 'app_meta'];
-      const payload = {};
-      for (const st of storeNames) {
-        payload[st] = await dbGetAll(st);
+      const stores = ['schools', 'periods', 'school_profile', 'students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'narratives_reports', 'app_meta'];
+      const payload = { exportedAt: new Date().toISOString(), data: {} };
+      for (const st of stores) {
+        payload.data[st] = await dbGetAll(st);
       }
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -3534,7 +3718,7 @@
       a.download = `Backup_PAUD_2025_${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Backup database berhasil diunduh!', 'success');
+      showToast('File backup JSON berhasil diunduh!', 'success');
     }
 
     async function importFullDatabaseJson(event) {
@@ -3542,517 +3726,51 @@
       if (!file) return;
       try {
         const text = await file.text();
-        const data = JSON.parse(text);
-        for (const [st, items] of Object.entries(data)) {
+        const parsed = JSON.parse(text);
+        const dataObj = parsed.data || parsed;
+        for (const [storeName, items] of Object.entries(dataObj)) {
           if (Array.isArray(items)) {
             for (const item of items) {
-              await dbPut(st, item);
+              await dbPut(storeName, item);
             }
           }
         }
-        await ensureInitialSeed();
         await loadActivePeriodData();
         renderCurrentModule();
-        showToast('Database berhasil dipulihkan!', 'success');
+        showToast('Backup database berhasil dipulihkan!', 'success');
       } catch (err) {
-        showToast('File backup tidak valid: ' + err.message, 'danger');
+        showToast('File JSON tidak valid: ' + err.message, 'danger');
       }
       event.target.value = '';
     }
 
     // ============================================================================
-    // MODUL 13: RAPOR AKHIR & NARASI (RAPOR 1 NARASI & RAPOR 2 CEKLIS KARAKTER)
-    // ============================================================================
-    function renderRaporAkhirModule(container) {
-      const sch = AppState.school || {};
-      const activePeriodObj = AppState.periods.find(p => p.id === AppState.activePeriodId);
-      const activeTab = AppState.activeRaporTab || 'NARASI';
-
-      if (!AppState.selectedRaporStudentId && AppState.students.length > 0) {
-        AppState.selectedRaporStudentId = AppState.students[0].id;
-      }
-
-      const student = AppState.students.find(s => s.id === AppState.selectedRaporStudentId);
-      const scopedKey = getScopedPeriodKey();
-      const narKey = student ? `${scopedKey}_${student.id}` : '';
-      const narasi = student ? (AppState.narrativesMap[narKey] || {}) : {};
-      const att = student ? (AppState.attendanceMap[narKey]?.rekap || { totalS: 0, totalI: 0, totalA: 0 }) : { totalS: 0, totalI: 0, totalA: 0 };
-
-      // Deteksi kelengkapan data sekolah & penilaian anak terpilih
-      const missingWarnings = [];
-      if (!sch.namaSekolah) missingWarnings.push('Nama Sekolah di menu 2. Data Sekolah');
-      if (!sch.namaKepsek) missingWarnings.push('Nama Kepala Sekolah di menu 2. Data Sekolah');
-      if (!sch.namaGuru) missingWarnings.push('Nama Guru Kelas di menu 2. Data Sekolah');
-      if (student && !narasi.narasiAgama && !narasi.narasiJatiDiri && !narasi.narasiSains) {
-        missingWarnings.push('Narasi CP anak ini belum tersusun (klik "Susun Ulang Narasi" atau isi nilai di Modul 6–8)');
-      }
-
-      container.innerHTML = `
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 no-print">
-          <div>
-            <h2 class="h4 fw-bold mb-1">13. Rapor Akhir & Narasi Perkembangan Anak</h2>
-            <p class="text-muted small mb-0">Tersedia Rapor Narasi Capaian Pembelajaran (4 Halaman) dan Rapor Ceklis Karakter (Agama, Jati Diri, & Sains).</p>
-          </div>
-          <div class="d-flex flex-wrap align-items-center gap-2">
-            <select class="form-select form-select-sm fw-semibold" style="width:230px;"
-                    onchange="AppState.selectedRaporStudentId = this.value; renderRaporAkhirModule(document.getElementById('appContent'));">
-              ${AppState.students.length === 0
-                ? '<option value="">-- Belum Ada Peserta Didik --</option>'
-                : AppState.students.map((s, i) => `<option value="${s.id}" ${s.id === AppState.selectedRaporStudentId ? 'selected' : ''}>${i + 1}. ${s.namaLengkap}</option>`).join('')
-              }
-            </select>
-            ${student ? `
-              <button class="btn btn-outline-primary btn-sm" onclick="regenerateStudentNarratives('${student.id}')">
-                <i class="bi bi-magic me-1"></i> Susun Ulang Narasi
-              </button>
-              <button class="btn btn-danger btn-sm fw-semibold" onclick="printRaporPdf()">
-                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Cetak / Simpan PDF (${activeTab === 'CEKLIS_PILAR' ? 'Rapor Ceklis' : 'Rapor Narasi 4 Hal'})
-              </button>
-            ` : ''}
-          </div>
-        </div>
-
-        <!-- TAB PEMILIH 2 JENIS RAPOR -->
-        <ul class="nav nav-pills gap-2 mb-3 no-print">
-          <li class="nav-item">
-            <button class="nav-link ${activeTab === 'NARASI' ? 'active' : 'bg-white border text-dark'} rounded-3 fw-semibold small"
-                    onclick="switchRaporTab('NARASI')">
-              <i class="bi bi-file-earmark-text-fill me-1"></i> Rapor 1: Narasi Capaian Pembelajaran (4 Halaman)
-            </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link ${activeTab === 'CEKLIS_PILAR' ? 'active' : 'bg-white border text-dark'} rounded-3 fw-semibold small"
-                    onclick="switchRaporTab('CEKLIS_PILAR')">
-              <i class="bi bi-check2-square me-1"></i> Rapor 2: Ceklis Karakter (Agama, Jati Diri, & Sains)
-            </button>
-          </li>
-        </ul>
-
-        <!-- PANEL DETEKSI DATA YANG MASIH KOSONG / PERLU DIISI -->
-        ${missingWarnings.length > 0 ? `
-          <div class="alert alert-warning small rounded-3 py-2 mb-3 no-print">
-            <i class="bi bi-exclamation-triangle-fill me-1"></i>
-            <strong>Perhatian Kelengkapan:</strong> ${missingWarnings.join(' • ')}.
-          </div>
-        ` : ''}
-
-        ${!student ? `
-          <div class="card-modern p-5 text-center text-muted">
-            Silakan isi data peserta didik terlebih dahulu di menu <strong>3. Data Peserta Didik</strong> untuk menampilkan Rapor Akhir.
-          </div>
-        ` : activeTab === 'CEKLIS_PILAR' ? `
-          <!-- ================================================================ -->
-          <!-- RAPOR 2: CEKLIS KARAKTER (AGAMA, JATI DIRI, & LITERASI/SAINS)    -->
-          <!-- ================================================================ -->
-          <div class="rapor-page">
-            <div>
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 no-print mb-3">
-                <span class="badge bg-danger">Rapor 2 — Ceklis Karakter (Agama, Jati Diri, & Sains)</span>
-                <div class="btn-group btn-group-sm" role="group">
-                  <button type="button" class="btn ${(AppState.activeRaporCeklisFilter || 'ALL') === 'ALL' ? 'btn-primary' : 'btn-outline-primary'}"
-                          onclick="switchRaporCeklisFilter('ALL')">Semua (Agama, JD, Sains)</button>
-                  <button type="button" class="btn ${AppState.activeRaporCeklisFilter === 'AGAMA' ? 'btn-primary' : 'btn-outline-primary'}"
-                          onclick="switchRaporCeklisFilter('AGAMA')">Ceklis Agama</button>
-                  <button type="button" class="btn ${AppState.activeRaporCeklisFilter === 'JATI_DIRI' ? 'btn-primary' : 'btn-outline-primary'}"
-                          onclick="switchRaporCeklisFilter('JATI_DIRI')">Ceklis Jati Diri</button>
-                  <button type="button" class="btn ${AppState.activeRaporCeklisFilter === 'SAINS' ? 'btn-primary' : 'btn-outline-primary'}"
-                          onclick="switchRaporCeklisFilter('SAINS')">Ceklis Sains</button>
-                </div>
-              </div>
-
-              <div class="text-center border-bottom border-2 pb-2 mb-3">
-                <h3 class="h5 fw-bold text-uppercase mb-1">LAPORAN CEKLIS PERKEMBANGAN KARAKTER & CAPAIAN ANAK</h3>
-                <div class="fw-bold text-primary">${sch.namaSekolah || 'NAMA SATUAN PAUD'}</div>
-                <div class="small text-muted">
-                  NPSN: ${sch.npsn || '-'} • Alamat: ${sch.alamat || '-'}, Desa ${sch.desa || '-'}, Kec. ${sch.kecamatan || '-'}, Kab. ${sch.kabupaten || '-'}
-                </div>
-              </div>
-
-              <div class="row small mb-3 g-2">
-                <div class="col-6">
-                  <table class="table table-borderless table-sm mb-0">
-                    <tr><td style="width:135px;">Nama Anak</td><td class="fw-bold">: ${student.namaLengkap}</td></tr>
-                    <tr><td>No. Induk / NISN</td><td>: ${student.noInduk} / ${student.nisn || '-'}</td></tr>
-                    <tr><td>Tempat, Tgl Lahir</td><td>: ${student.tempatLahir || '-'}, ${student.tanggalLahir || '-'}</td></tr>
-                  </table>
-                </div>
-                <div class="col-6">
-                  <table class="table table-borderless table-sm mb-0">
-                    <tr><td style="width:135px;">Kelompok / Rombel</td><td class="fw-bold">: ${sch.kelompok || '-'}</td></tr>
-                    <tr><td>Tahun Pelajaran</td><td>: ${activePeriodObj?.tahunPelajaran || '2025/2026'}</td></tr>
-                    <tr><td>Semester</td><td>: ${activePeriodObj?.semester || 'Ganjil'}</td></tr>
-                  </table>
-                </div>
-              </div>
-
-              ${(() => {
-                const filter = AppState.activeRaporCeklisFilter || 'ALL';
-                const semLabel = (activePeriodObj?.semester || 'Ganjil').toUpperCase() === 'GENAP' ? 'SEMESTER 2' : 'SEMESTER 1';
-                const romanNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
-                const elemenSections = [
-                  { key: 'AGAMA', prefix: 'A.', title: 'Elemen Nilai Agama dan Budi Pekerti' },
-                  { key: 'JATI_DIRI', prefix: 'B.', title: 'Elemen Jati Diri' },
-                  { key: 'SAINS', prefix: 'C.', title: 'Elemen Dasar-dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni' }
-                ].filter(sec => filter === 'ALL' || sec.key === filter);
-
-                return elemenSections.map(sec => {
-                  const groups = AppState.ceklisKarakterMaster[sec.key] || [];
-                  return `
-                    <div class="mb-4">
-                      <div class="table-responsive">
-                        <table class="table table-bordered table-sm align-middle small mb-0" style="border-color:#475569;">
-                          <thead>
-                            <tr class="table-light">
-                              <th class="text-center fw-bold" style="width:42px;">${sec.prefix}</th>
-                              <th colspan="5" class="fw-bold text-dark">${sec.title}</th>
-                            </tr>
-                            <tr class="table-light">
-                              <th rowspan="2" class="text-center align-middle fw-bold" style="width:42px;">No</th>
-                              <th rowspan="2" class="text-center align-middle fw-bold">SUB ELEMEN</th>
-                              <th colspan="4" class="text-center fw-bold">${semLabel}</th>
-                            </tr>
-                            <tr class="table-light">
-                              <th class="text-center fw-bold" style="width:42px;">BM</th>
-                              <th class="text-center fw-bold" style="width:42px;">KM</th>
-                              <th class="text-center fw-bold" style="width:42px;">SM</th>
-                              <th class="text-center fw-bold" style="width:42px;">K</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            ${groups.map((grp, gIdx) => {
-                              const inds = grp.indikator || [];
-                              if (inds.length === 0) return '';
-                              const romawi = romanNumerals[gIdx] || `${gIdx + 1}`;
-                              const cleanSubElemenTitle = grp.pilarNama.replace(/^[IVX]+\.\s*/i, '');
-                              return `
-                                <tr class="bg-light">
-                                  <td class="text-center fw-bold align-top">${romawi}.</td>
-                                  <td class="fw-bold text-dark">${cleanSubElemenTitle}</td>
-                                  <td></td>
-                                  <td></td>
-                                  <td></td>
-                                  <td></td>
-                                </tr>
-                                ${inds.map((ind, iIdx) => {
-                                  const ckKey = `${scopedKey}_${student.id}_${sec.key}_${ind.ckId}`;
-                                  const val = AppState.checklistsMap[ckKey]?.kategori || '';
-                                  return `
-                                    <tr>
-                                      <td class="text-center align-top">${iIdx + 1}.</td>
-                                      <td>${ind.teks}</td>
-                                      <td class="text-center fw-bold">${val === 'BM' ? '✓' : ''}</td>
-                                      <td class="text-center fw-bold">${val === 'KM' ? '✓' : ''}</td>
-                                      <td class="text-center fw-bold">${val === 'SM' ? '✓' : ''}</td>
-                                      <td class="text-center fw-bold">${val === 'K' ? '✓' : ''}</td>
-                                    </tr>
-                                  `;
-                                }).join('')}
-                              `;
-                            }).join('')}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  `;
-                }).join('');
-              })()}
-
-              <div class="small text-muted mb-2">
-                <strong>Keterangan Ceklis:</strong> <strong>BM</strong> = Belum Muncul • <strong>KM</strong> = Kadang Muncul • <strong>SM</strong> = Sering Muncul • <strong>K</strong> = Konsisten
-              </div>
-
-              <div class="border rounded-3 p-2 px-3 mb-2">
-                <div class="fw-bold small mb-1">Catatan Perkembangan Karakter & Pembiasaan Anak:</div>
-                <textarea class="form-control border-0 bg-light small" rows="3"
-                          onchange="saveRaporNarrativeField('${student.id}', 'narasiP5', this.value)">${narasi.narasiP5 || ''}</textarea>
-              </div>
-            </div>
-
-            ${renderRaporSignatureBlock(student, sch)}
-          </div>
-        ` : `
-          <!-- ================================================================ -->
-          <!-- RAPOR 1: NARASI CAPAIAN PEMBELAJARAN (4 HALAMAN / 1 ELEMEN 1 HAL) -->
-          <!-- ================================================================ -->
-
-          <!-- HALAMAN 1: IDENTITAS RAPOR + ELEMEN 1 (NILAI AGAMA & BUDI PEKERTI) -->
-          <div class="rapor-page">
-            <div>
-              <div class="d-flex justify-content-between align-items-center no-print mb-2">
-                <span class="badge bg-primary">Rapor 1 • Halaman 1 dari 4 — Identitas & Nilai Agama</span>
-              </div>
-              <div class="text-center border-bottom border-2 pb-3 mb-3">
-                <h3 class="h5 fw-bold text-uppercase mb-1">LAPORAN PERKEMBANGAN PESERTA DIDIK PAUD</h3>
-                <div class="fw-bold text-primary">${sch.namaSekolah || 'NAMA SATUAN PAUD'}</div>
-                <div class="small text-muted">
-                  NPSN: ${sch.npsn || '-'} • Alamat: ${sch.alamat || '-'}, Desa ${sch.desa || '-'}, Kec. ${sch.kecamatan || '-'}, Kab. ${sch.kabupaten || '-'}
-                </div>
-              </div>
-
-              <div class="row small mb-3 g-2">
-                <div class="col-6">
-                  <table class="table table-borderless table-sm mb-0">
-                    <tr><td style="width:135px;">Nama Anak</td><td class="fw-bold">: ${student.namaLengkap}</td></tr>
-                    <tr><td>No. Induk / NISN</td><td>: ${student.noInduk} / ${student.nisn || '-'}</td></tr>
-                    <tr><td>Tempat, Tgl Lahir</td><td>: ${student.tempatLahir || '-'}, ${student.tanggalLahir || '-'}</td></tr>
-                  </table>
-                </div>
-                <div class="col-6">
-                  <table class="table table-borderless table-sm mb-0">
-                    <tr><td style="width:135px;">Kelompok / Rombel</td><td class="fw-bold">: ${sch.kelompok || '-'}</td></tr>
-                    <tr><td>Tahun Pelajaran</td><td>: ${activePeriodObj?.tahunPelajaran || '2025/2026'}</td></tr>
-                    <tr><td>Semester</td><td>: ${activePeriodObj?.semester || 'Ganjil'}</td></tr>
-                  </table>
-                </div>
-              </div>
-
-              <div class="border rounded-3 p-3">
-                <div class="fw-bold text-primary mb-2 fs-6">1. Nilai Agama dan Budi Pekerti</div>
-                <textarea class="form-control border-0 bg-light rapor-textarea" rows="12"
-                          onchange="saveRaporNarrativeField('${student.id}', 'narasiAgama', this.value)">${narasi.narasiAgama || ''}</textarea>
-              </div>
-            </div>
-            <div class="text-end small text-muted pt-2">Halaman 1 / 4 — ${student.namaLengkap}</div>
-          </div>
-
-          <!-- HALAMAN 2: ELEMEN 2 (JATI DIRI) -->
-          <div class="rapor-page">
-            <div>
-              <div class="d-flex justify-content-between align-items-center no-print mb-2">
-                <span class="badge bg-success">Rapor 1 • Halaman 2 dari 4 — Jati Diri</span>
-              </div>
-              ${renderRaporMiniHeader(student, activePeriodObj, sch, 2, 4)}
-              <div class="border rounded-3 p-3">
-                <div class="fw-bold text-success mb-2 fs-6">2. Jati Diri</div>
-                <textarea class="form-control border-0 bg-light rapor-textarea" rows="16"
-                          onchange="saveRaporNarrativeField('${student.id}', 'narasiJatiDiri', this.value)">${narasi.narasiJatiDiri || ''}</textarea>
-              </div>
-            </div>
-            <div class="text-end small text-muted pt-2">Halaman 2 / 4 — ${student.namaLengkap}</div>
-          </div>
-
-          <!-- HALAMAN 3: ELEMEN 3 (DASAR-DASAR LITERASI, MATEMATIKA, SAINS, TEKNOLOGI, REKAYASA, & SENI) -->
-          <div class="rapor-page">
-            <div>
-              <div class="d-flex justify-content-between align-items-center no-print mb-2">
-                <span class="badge bg-warning text-dark">Rapor 1 • Halaman 3 dari 4 — Literasi & STEAM (Sains)</span>
-              </div>
-              ${renderRaporMiniHeader(student, activePeriodObj, sch, 3, 4)}
-              <div class="border rounded-3 p-3">
-                <div class="fw-bold text-dark mb-2 fs-6">3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni</div>
-                <textarea class="form-control border-0 bg-light rapor-textarea" rows="16"
-                          onchange="saveRaporNarrativeField('${student.id}', 'narasiSains', this.value)">${narasi.narasiSains || ''}</textarea>
-              </div>
-            </div>
-            <div class="text-end small text-muted pt-2">Halaman 3 / 4 — ${student.namaLengkap}</div>
-          </div>
-
-          <!-- HALAMAN 4: SARAN GURU, REFLEKSI ORTU, ABSENSI, & TANDA TANGAN -->
-          <div class="rapor-page">
-            <div>
-              <div class="d-flex justify-content-between align-items-center no-print mb-2">
-                <span class="badge bg-secondary">Rapor 1 • Halaman 4 dari 4 — Saran, Absensi, & Pengesahan</span>
-              </div>
-              ${renderRaporMiniHeader(student, activePeriodObj, sch, 4, 4)}
-
-              <div class="border rounded-3 p-3 mb-3">
-                <div class="fw-bold mb-2">4. Pesan & Saran Guru untuk Orang Tua</div>
-                <textarea class="form-control border-0 bg-light rapor-textarea-compact" rows="5"
-                          onchange="saveRaporNarrativeField('${student.id}', 'saranGuru', this.value)">${narasi.saranGuru || ''}</textarea>
-              </div>
-
-              <div class="row g-3 mb-3">
-                <div class="col-7">
-                  <div class="border rounded-3 p-3 h-100">
-                    <div class="fw-bold mb-2">5. Refleksi / Tanggapan Orang Tua</div>
-                    <textarea class="form-control border-0 bg-light small" rows="4" placeholder="Diisi oleh orang tua / wali peserta didik..."
-                              onchange="saveRaporNarrativeField('${student.id}', 'catatanRefleksiOrtu', this.value)">${narasi.catatanRefleksiOrtu || ''}</textarea>
-                  </div>
-                </div>
-                <div class="col-5">
-                  <div class="border rounded-3 p-3 h-100">
-                    <div class="fw-bold mb-2">6. Ketidakhadiran</div>
-                    <table class="table table-bordered table-sm small mb-0">
-                      <tr><td>Sakit (S)</td><td class="text-center fw-bold" style="width:75px;">${att.totalS || 0} hari</td></tr>
-                      <tr><td>Izin (I)</td><td class="text-center fw-bold">${att.totalI || 0} hari</td></tr>
-                      <tr><td>Tanpa Keterangan (A)</td><td class="text-center fw-bold">${att.totalA || 0} hari</td></tr>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            ${renderRaporSignatureBlock(student, sch)}
-          </div>
-        `}
-      `;
-    }
-
-    function printRaporPdf() {
-      const student = AppState.students.find(s => s.id === AppState.selectedRaporStudentId);
-      const origTitle = document.title;
-      const jenisLabel = AppState.activeRaporTab === 'CEKLIS_PILAR' ? 'Rapor_Ceklis_Karakter' : 'Rapor_Narasi_CP';
-      if (student) {
-        document.title = `${jenisLabel}_${(student.namaLengkap || 'Anak').replace(/\s+/g, '_')}_${AppState.school.kelompok || 'PAUD'}`;
-      }
-      window.print();
-      setTimeout(() => { document.title = origTitle; }, 1000);
-    }
-
-    function switchRaporTab(tab) {
-      AppState.activeRaporTab = tab;
-      renderRaporAkhirModule(document.getElementById('appContent'));
-    }
-
-    function switchRaporCeklisFilter(filterElemen) {
-      AppState.activeRaporCeklisFilter = filterElemen;
-      renderRaporAkhirModule(document.getElementById('appContent'));
-    }
-
-    function renderRaporMiniHeader(student, activePeriodObj, sch, pageNum, totalPages = 4) {
-      return `
-        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3 small text-muted">
-          <div>
-            <strong class="text-dark">${student.namaLengkap}</strong> (${student.noInduk}) • Kelompok: <strong>${sch.kelompok || '-'}</strong>
-          </div>
-          <div>
-            ${sch.namaSekolah || 'Satuan PAUD'} • ${activePeriodObj?.tahunPelajaran || '2025/2026'} (${activePeriodObj?.semester || 'Ganjil'}) • Hal. ${pageNum}/${totalPages}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderRaporSignatureBlock(student, sch) {
-      const tglRapor = sch.tanggalLaporan || new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-      return `
-        <div class="row text-center small mt-4 pt-2">
-          <div class="col-4">
-            <div class="mb-5 pb-3">Mengetahui,<br/>Orang Tua / Wali Peserta Didik</div>
-            <div class="fw-bold text-decoration-underline">${student.namaAyah || student.namaIbu || '( .................................... )'}</div>
-          </div>
-          <div class="col-4">
-            <div class="mb-5 pb-3">Mengetahui,<br/>Kepala ${sch.namaSekolah || 'Satuan PAUD'}</div>
-            <div class="fw-bold text-decoration-underline">${sch.namaKepsek || '( .................................... )'}</div>
-            <div>NIP. ${sch.nipKepsek || '-'}</div>
-          </div>
-          <div class="col-4">
-            <div class="mb-5 pb-3">${sch.desa || sch.kecamatan || 'Cilacap'}, ${tglRapor}<br/>Guru Kelas / Kelompok</div>
-            <div class="fw-bold text-decoration-underline">${sch.namaGuru || '( .................................... )'}</div>
-            <div>NIP. ${sch.nipGuru || '-'}</div>
-          </div>
-        </div>
-      `;
-    }
-
-    async function saveRaporNarrativeField(studentId, field, value) {
-      const scopedKey = getScopedPeriodKey();
-      const narKey = `${scopedKey}_${studentId}`;
-      const existing = AppState.narrativesMap[narKey] || {
-        id: narKey,
-        periodId: scopedKey,
-        studentId,
-        narasiAgama: '',
-        narasiJatiDiri: '',
-        narasiSains: '',
-        narasiP5: '',
-        catatanRefleksiOrtu: '',
-        saranGuru: '',
-        isEditedManual: {}
-      };
-      existing[field] = value;
-      existing.isEditedManual = { ...(existing.isEditedManual || {}), [field]: true };
-      AppState.narrativesMap[narKey] = existing;
-      await dbPut('narratives_reports', existing);
-      showToast('Perubahan teks rapor tersimpan otomatis.', 'success');
-    }
-
-    async function regenerateStudentNarratives(studentId) {
-      const student = AppState.students.find(s => s.id === studentId);
-      if (!student) return;
-      const scopedKey = getScopedPeriodKey();
-      const narKey = `${scopedKey}_${studentId}`;
-      const panggilan = student.namaPanggilan || student.namaLengkap.split(' ')[0];
-
-      const buildElemenNarrative = (elemenKey, labelElemen) => {
-        const tps = AppState.tpList.filter(t => t.elemen === elemenKey);
-        const kuat = [];
-        const berkembang = [];
-        const bimbingan = [];
-
-        tps.forEach(tp => {
-          (tp.iktpList || []).forEach(ik => {
-            const jenisOrder = ['REGULER', 'BIMBINGAN', 'BIMBINGAN_ORTU'];
-            let val = '';
-            jenisOrder.forEach(j => {
-              const k = `${scopedKey}_${studentId}_${elemenKey}_${j}_${ik.iktpId}`;
-              if (AppState.assessmentsCpMap[k]?.nilai) val = AppState.assessmentsCpMap[k].nilai;
-            });
-            if (val === 'K' || val === 'SM') kuat.push(ik.deskripsiIKTP.replace(/\.$/, '').toLowerCase());
-            else if (val === 'KM') berkembang.push(ik.deskripsiIKTP.replace(/\.$/, '').toLowerCase());
-            else if (val === 'BM') bimbingan.push(ik.deskripsiIKTP.replace(/\.$/, '').toLowerCase());
-          });
-        });
-
-        let text = `Pada semester ini, ananda ${panggilan} menunjukkan perkembangan dalam ${labelElemen}. `;
-        if (kuat.length > 0) {
-          text += `Ananda telah mampu ${kuat.slice(0, 4).join(', ')}. `;
-        }
-        if (berkembang.length > 0) {
-          text += `Dalam kegiatan sehari-hari, ananda juga mulai terbiasa ${berkembang.slice(0, 3).join(', ')}. `;
-        }
-        if (bimbingan.length > 0) {
-          text += `Ke depannya, guru dan orang tua dapat terus mendampingi ananda untuk membiasakan ${bimbingan.slice(0, 2).join(' serta ')}.`;
-        }
-        return text.trim();
-      };
-
-      const existing = AppState.narrativesMap[narKey] || {
-        id: narKey,
-        periodId: scopedKey,
-        studentId,
-        isEditedManual: {}
-      };
-      existing.narasiAgama = buildElemenNarrative('AGAMA', 'Nilai Agama dan Budi Pekerti');
-      existing.narasiJatiDiri = buildElemenNarrative('JATI_DIRI', 'Jati Diri');
-      existing.narasiSains = buildElemenNarrative('SAINS', 'Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni');
-      if (!existing.saranGuru) {
-        existing.saranGuru = `Orang tua diharapkan terus memberikan dukungan positif, membiasakan komunikasi hangat di rumah, serta mendampingi ananda ${panggilan} dalam mengeksplorasi lingkungan sekitar.`;
-      }
-
-      AppState.narrativesMap[narKey] = existing;
-      await dbPut('narratives_reports', existing);
-      renderRaporAkhirModule(document.getElementById('appContent'));
-      showToast(`Narasi rapor ananda ${panggilan} berhasil disusun ulang!`, 'success');
-    }
-
-    // ============================================================================
-    // INISIALISASI APLIKASI SAAT HALAMAN SELESAI DIMUAT
+    // INISIALISASI SAAT HALAMAN SELESAI DIMUAT (WINDOW.ONLOAD)
     // ============================================================================
     window.onload = async function () {
       try {
         await initDB();
-        let cloudOk = false;
-        if (window.CloudSync) {
-          cloudOk = await window.CloudSync.init();
-        }
         await ensureInitialSeed();
-        if (cloudOk && window.CloudSync) {
-          // Pastikan data seed / lokal awal ikut tersinkron ke Firestore jika Firestore masih kosong
-          await window.CloudSync.uploadAllLocalToCloud();
-          window.CloudSync.updateStatusBadge(true, 'Cloud Aktif');
+        populateLoginSchoolDropdown();
+
+        if (window.CloudSync) {
+          await window.CloudSync.init();
+          AppState.schools = await dbGetAll('schools');
+          AppState.periods = await dbGetAll('periods');
+          populateLoginSchoolDropdown();
         }
-        if (!AppState.activeSchoolId || !AppState.activeClassId) {
-          showLoginOverlay();
-        } else {
+
+        if (AppState.activeSchoolId && AppState.activeClassId) {
+          const overlay = document.getElementById('loginOverlay');
+          if (overlay) overlay.classList.add('d-none');
           await loadActivePeriodData();
           renderCurrentModule();
+        } else {
+          showLoginOverlay();
         }
       } catch (err) {
-        document.getElementById('appContent').innerHTML = `
-          <div class="alert alert-danger m-3">
-            <strong>Gagal menginisialisasi database lokal:</strong> ${err.message}
-          </div>
-        `;
+        console.error('Gagal inisialisasi aplikasi:', err);
+        showToast('Terjadi kendala saat memuat aplikasi: ' + err.message, 'danger');
       }
     };
   </script>
