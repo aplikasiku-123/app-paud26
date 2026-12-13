@@ -1289,6 +1289,7 @@
           const snap = await getDoc(roomRef);
 
           let count = 0;
+          let bundleStudentCount = 0;
           if (snap.exists()) {
             const bundle = snap.data();
             if (bundle.profile) {
@@ -1298,6 +1299,7 @@
             const storeKeys = ['students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'narratives_reports'];
             for (const st of storeKeys) {
               if (Array.isArray(bundle[st])) {
+                if (st === 'students') bundleStudentCount = bundle[st].length;
                 for (const item of bundle[st]) {
                   await dbPutRawLocal(st, item);
                   count++;
@@ -1306,9 +1308,8 @@
             }
           }
 
-          // Cadangan: jika data lama pernah disimpan per-dokumen di koleksi lama dan bundle belum ada
-          if (count === 0) {
-            const legacyStores = ['schools', 'periods', 'school_profile', 'students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'pilar_assessments', 'narratives_reports', 'app_meta'];
+          // Selalu periksa koleksi lama jika di bundle belum ada data siswa (bundleStudentCount === 0)
+          if (bundleStudentCount === 0) {
             const schId = AppState?.activeSchoolId || '';
             const clsId = AppState?.activeClassId || '';
             const perId = AppState?.activePeriodId || '';
@@ -1329,9 +1330,10 @@
               }
             }
 
-            // 2. Tarik seluruh data kelas dari koleksi lama (cocokkan fleksibel & simpan semua ke lokal agar bisa dipulihkan)
+            // 2. Tarik seluruh data kelas dari koleksi lama (simpan semua ke lokal & hitung kecocokan)
             const dataStores = ['school_profile', 'students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'pilar_assessments', 'narratives_reports'];
             const foundRoomKeys = new Set();
+            let matchedStudentCount = 0;
 
             for (const st of dataStores) {
               if (this.quotaExceeded || !fbDb) break;
@@ -1342,7 +1344,6 @@
                 if (!d) continue;
                 if (!d.id) d.id = dSnap.id;
 
-                // Simpan semua record ke IndexedDB lokal agar muncul di daftar pemulihan
                 await dbPutRawLocal(st, d);
                 if (d.periodId) foundRoomKeys.add(d.periodId);
 
@@ -1356,12 +1357,13 @@
 
                 if (isMatch) {
                   count++;
+                  if (st === 'students') matchedStudentCount++;
                 }
               }
             }
 
-            // Jika di kelas ini masih 0 tapi ditemukan data di ruang lama lain yang mirip sekolahnya, otomatis selaraskan
-            if (count === 0 && foundRoomKeys.size > 0) {
+            // Jika di kelas ini masih 0 siswa tapi ditemukan data siswa di ruang lama sekolah ini, selaraskan otomatis
+            if (matchedStudentCount === 0 && foundRoomKeys.size > 0) {
               for (const rk of foundRoomKeys) {
                 if (rk.includes(schId) || rk === perId || rk === '2025_2026_GANJIL') {
                   if (typeof migrateRoomDataToCurrent === 'function') {
@@ -1372,8 +1374,8 @@
               }
             }
 
-            // Jika ditemukan dari koleksi lama, langsung kemas ke room_bundles agar selanjutnya super hemat kuota
-            if (count > 0) {
+            // Hanya kemas ulang ke room_bundles jika memang ditemukan data siswa/penilaian dari koleksi lama
+            if (matchedStudentCount > 0) {
               await this.pushRoomBundle(scopedKey);
             }
           }
@@ -2121,44 +2123,82 @@
       }
 
       const allStudents = await dbGetAll('students');
-      const roomStudents = allStudents.filter(s => matchesActiveRoom(s.periodId, schId, clsId, perId, clsName) && s.isActive !== false);
+      let roomStudents = allStudents.filter(s => matchesActiveRoom(s.periodId, schId, clsId, perId, clsName) && s.isActive !== false);
+      // Fallback: jika data siswa lama tersimpan tanpa prefix sekolah/kelas atau berbeda penulisan kelas
+      if (roomStudents.length === 0 && allStudents.length > 0) {
+        const normSch = normalizeRoomToken(schId);
+        const fallbackStudents = allStudents.filter(s =>
+          s.isActive !== false &&
+          (
+            s.periodId === perId ||
+            normalizeRoomToken(s.periodId).includes(normSch) ||
+            AppState.schools.length <= 1
+          )
+        );
+        if (fallbackStudents.length > 0) {
+          roomStudents = fallbackStudents;
+        }
+      }
       AppState.students = roomStudents.sort((a, b) => (a.noUrut || 0) - (b.noUrut || 0));
 
       const allAttendance = await dbGetAll('attendance');
       AppState.attendanceMap = {};
-      allAttendance.filter(a => matchesActiveRoom(a.periodId, schId, clsId, perId, clsName)).forEach(a => {
-        AppState.attendanceMap[a.id] = a;
-        AppState.attendanceMap[`${scopedKey}_${a.studentId}`] = a;
+      allAttendance.forEach(a => {
+        if (matchesActiveRoom(a.periodId, schId, clsId, perId, clsName) || AppState.students.some(st => st.id === a.studentId)) {
+          AppState.attendanceMap[a.id] = a;
+          AppState.attendanceMap[`${scopedKey}_${a.studentId}`] = a;
+        }
       });
 
       const allTps = await dbGetAll('tp_iktp');
-      const roomTps = allTps.filter(t => matchesActiveRoom(t.periodId, schId, clsId, perId, clsName));
-      AppState.tpList = roomTps.sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
+      let roomTps = allTps.filter(t => matchesActiveRoom(t.periodId, schId, clsId, perId, clsName));
+      if (roomTps.length === 0 && allTps.length > 0) {
+        roomTps = allTps.filter(t => t.periodId === perId || String(t.periodId || '').includes(schId) || AppState.schools.length <= 1);
+      }
+      // Pastikan pengelompokan elemen TP lama/baru selalu sesuai awalan kodeTP (1.=AGAMA, 2.=JATI_DIRI, 3.=SAINS)
+      const dedupTpMap = new Map();
+      roomTps.sort((a, b) => (a.urutan || 0) - (b.urutan || 0)).forEach(t => {
+        const k = String(t.kodeTP || '').trim();
+        let resolvedEl = t.elemen || 'AGAMA';
+        if (/^1(\.|$)/.test(k)) resolvedEl = 'AGAMA';
+        else if (/^2(\.|$)/.test(k)) resolvedEl = 'JATI_DIRI';
+        else if (/^3(\.|$)/.test(k)) resolvedEl = 'SAINS';
+        const normalizedTp = { ...t, elemen: resolvedEl };
+        const uniqueKey = `${resolvedEl}__${k.toLowerCase() || t.id}`;
+        dedupTpMap.set(uniqueKey, normalizedTp);
+      });
+      AppState.tpList = Array.from(dedupTpMap.values()).sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
 
       const allCp = await dbGetAll('assessments_cp');
       AppState.assessmentsCpMap = {};
-      allCp.filter(c => matchesActiveRoom(c.periodId, schId, clsId, perId, clsName)).forEach(c => {
-        AppState.assessmentsCpMap[c.id] = c;
-        if (c.studentId && c.elemen && c.jenis && c.iktpId) {
-          AppState.assessmentsCpMap[`${scopedKey}_${c.studentId}_${c.elemen}_${c.jenis}_${c.iktpId}`] = c;
+      allCp.forEach(c => {
+        if (matchesActiveRoom(c.periodId, schId, clsId, perId, clsName) || AppState.students.some(st => st.id === c.studentId)) {
+          AppState.assessmentsCpMap[c.id] = c;
+          if (c.studentId && c.elemen && c.jenis && c.iktpId) {
+            AppState.assessmentsCpMap[`${scopedKey}_${c.studentId}_${c.elemen}_${c.jenis}_${c.iktpId}`] = c;
+          }
         }
       });
 
       const allCk = await dbGetAll('checklists');
       AppState.checklistsMap = {};
-      allCk.filter(c => matchesActiveRoom(c.periodId, schId, clsId, perId, clsName)).forEach(c => {
-        AppState.checklistsMap[c.id] = c;
-        if (c.studentId && c.elemen && c.iktpId) {
-          AppState.checklistsMap[`${scopedKey}_${c.studentId}_${c.elemen}_${c.iktpId}`] = c;
+      allCk.forEach(c => {
+        if (matchesActiveRoom(c.periodId, schId, clsId, perId, clsName) || AppState.students.some(st => st.id === c.studentId)) {
+          AppState.checklistsMap[c.id] = c;
+          if (c.studentId && c.elemen && c.iktpId) {
+            AppState.checklistsMap[`${scopedKey}_${c.studentId}_${c.elemen}_${c.iktpId}`] = c;
+          }
         }
       });
 
       const allNar = await dbGetAll('narratives_reports');
       AppState.narrativesMap = {};
-      allNar.filter(n => matchesActiveRoom(n.periodId, schId, clsId, perId, clsName)).forEach(n => {
-        AppState.narrativesMap[n.id] = n;
-        if (n.studentId) {
-          AppState.narrativesMap[`${scopedKey}_${n.studentId}`] = n;
+      allNar.forEach(n => {
+        if (matchesActiveRoom(n.periodId, schId, clsId, perId, clsName) || AppState.students.some(st => st.id === n.studentId)) {
+          AppState.narrativesMap[n.id] = n;
+          if (n.studentId) {
+            AppState.narrativesMap[`${scopedKey}_${n.studentId}`] = n;
+          }
         }
       });
     }
@@ -3175,44 +3215,54 @@
 
         const scopedKey = getScopedPeriodKey();
         let added = 0;
+        let updatedCount = 0;
 
         for (let i = 0; i < rows.length; i++) {
           const r = rows[i];
           const namaLengkap = String(r.Nama_Lengkap || r['Nama Lengkap'] || r.Nama || '').trim();
           if (!namaLengkap) continue;
 
-          const studentObj = {
-            id: `STD_${Date.now()}_${i}`,
+          const noInduk = String(r.No_Induk || r['No Induk'] || r['Nomor Induk'] || `2025${String(i + 1).padStart(3, '0')}`).trim();
+          const namaPanggilan = String(r.Nama_Panggilan || r['Nama Panggilan'] || namaLengkap.split(' ')[0]).trim();
+          const existingStd = AppState.students.find(s =>
+            (noInduk && String(s.noInduk).trim() === noInduk) ||
+            String(s.namaLengkap).trim().toLowerCase() === namaLengkap.toLowerCase()
+          );
+
+          const stdObj = {
+            id: existingStd ? existingStd.id : `STD_${Date.now()}_${i}`,
             periodId: scopedKey,
-            noUrut: Number(r.No_Urut || r['No Urut'] || (AppState.students.length + added + 1)),
-            noInduk: String(r.No_Induk || r['No Induk'] || `${2025001 + AppState.students.length + added}`).trim(),
+            updatedAt: Date.now(),
+            noUrut: Number(r.No_Urut || r['No Urut'] || r.No || (existingStd ? existingStd.noUrut : (AppState.students.length + added + 1))),
+            noInduk,
             nisn: String(r.NISN || '').trim(),
             namaLengkap,
-            namaPanggilan: String(r.Nama_Panggilan || r['Nama Panggilan'] || namaLengkap.split(' ')[0]).trim(),
-            jenisKelamin: String(r.Jenis_Kelamin || r.JK || 'L').toUpperCase().startsWith('P') ? 'P' : 'L',
+            namaPanggilan,
+            jenisKelamin: String(r.Jenis_Kelamin || r['Jenis Kelamin'] || r.JK || 'L').toUpperCase().startsWith('P') ? 'P' : 'L',
             agama: String(r.Agama || 'Islam').trim(),
             isActive: true,
             tempatLahir: String(r.Tempat_Lahir || r['Tempat Lahir'] || '').trim(),
             tanggalLahir: String(r.Tanggal_Lahir || r['Tanggal Lahir'] || '').trim(),
-            pendidikanSebelumnya: String(r.Pendidikan_Sebelumnya || '').trim(),
-            alamatSiswa: String(r.Alamat_Anak || r.Alamat || '').trim(),
-            namaAyah: String(r.Nama_Ayah || '').trim(),
-            pekerjaanAyah: String(r.Pekerjaan_Ayah || '').trim(),
-            namaIbu: String(r.Nama_Ibu || '').trim(),
-            pekerjaanIbu: String(r.Pekerjaan_Ibu || '').trim(),
-            alamatOrtu: String(r.Alamat_Ortu || '').trim(),
+            pendidikanSebelumnya: String(r.Pendidikan_Sebelumnya || r['Pendidikan Sebelumnya'] || '').trim(),
+            alamatSiswa: String(r.Alamat_Anak || r['Alamat Anak'] || r.Alamat || '').trim(),
+            namaAyah: String(r.Nama_Ayah || r['Nama Ayah'] || '').trim(),
+            pekerjaanAyah: String(r.Pekerjaan_Ayah || r['Pekerjaan Ayah'] || '').trim(),
+            namaIbu: String(r.Nama_Ibu || r['Nama Ibu'] || '').trim(),
+            pekerjaanIbu: String(r.Pekerjaan_Ibu || r['Pekerjaan Ibu'] || '').trim(),
+            alamatOrtu: String(r.Alamat_Ortu || r['Alamat Ortu'] || '').trim(),
             desa: String(r.Desa || '').trim(),
             kecamatan: String(r.Kecamatan || '').trim(),
             kabupaten: String(r.Kabupaten || '').trim(),
             provinsi: String(r.Provinsi || '').trim()
           };
-          await dbPut('students', studentObj);
-          added++;
+          await dbPut('students', stdObj);
+          if (existingStd) updatedCount++;
+          else added++;
         }
 
         await loadActivePeriodData();
         renderSiswaModule(document.getElementById('appContent'));
-        showToast(`Berhasil mengimpor ${added} peserta didik dari Excel!`, 'success');
+        showToast(`Berhasil mengimpor ${added} siswa baru${updatedCount ? ` dan memperbarui ${updatedCount} siswa` : ''}!`, 'success');
       } catch (err) {
         showToast('Gagal mengimpor Excel siswa: ' + err.message, 'danger');
       }
@@ -3510,7 +3560,11 @@
 
         const scopedKey = getScopedPeriodKey();
         let added = 0;
+        let updatedCount = 0;
         let lastElemen = '';
+
+        const existingAllTps = await dbGetAll('tp_iktp');
+        const existingRoomTps = existingAllTps.filter(t => t.periodId === scopedKey);
 
         for (let i = 0; i < rows.length; i++) {
           const r = rows[i];
@@ -3521,11 +3575,11 @@
           const rawEl = String(r.Elemen || '').toUpperCase().trim();
 
           let elemen = '';
-          if (kodeTP.startsWith('1.') || kodeTP === '1') {
+          if (/^1(\.|$)/.test(kodeTP)) {
             elemen = 'AGAMA';
-          } else if (kodeTP.startsWith('2.') || kodeTP === '2') {
+          } else if (/^2(\.|$)/.test(kodeTP)) {
             elemen = 'JATI_DIRI';
-          } else if (kodeTP.startsWith('3.') || kodeTP === '3') {
+          } else if (/^3(\.|$)/.test(kodeTP)) {
             elemen = 'SAINS';
           } else if (rawEl) {
             if (rawEl.includes('JATI')) elemen = 'JATI_DIRI';
@@ -3538,12 +3592,18 @@
           }
           lastElemen = elemen;
 
+          const matchedExisting = existingRoomTps.find(t =>
+            String(t.kodeTP || '').trim().toLowerCase() === kodeTP.toLowerCase() &&
+            (t.elemen === elemen || /^1(\.|$)/.test(kodeTP) || /^2(\.|$)/.test(kodeTP) || /^3(\.|$)/.test(kodeTP))
+          );
+
           const iktpList = [];
           for (let k = 1; k <= 10; k++) {
             const ikText = String(r[`IKTP_${k}`] || r[`IKTP ${k}`] || '').trim();
             if (ikText) {
+              const prevIktp = matchedExisting?.iktpList?.[k - 1];
               iktpList.push({
-                iktpId: `IK_${Date.now()}_${i}_${k}`,
+                iktpId: prevIktp?.iktpId || `IK_${Date.now()}_${i}_${k}`,
                 kodeIKTP: `IKTP ${k}`,
                 deskripsiIKTP: ikText
               });
@@ -3551,21 +3611,27 @@
           }
 
           const tpObj = {
-            id: `TP_${Date.now()}_${i}`,
+            id: matchedExisting ? matchedExisting.id : `TP_${Date.now()}_${i}`,
             periodId: scopedKey,
+            updatedAt: Date.now(),
             elemen,
             kodeTP,
-            urutan: Number(r.Urutan || (AppState.tpList.length + added + 1)),
+            urutan: Number(r.Urutan || (matchedExisting ? matchedExisting.urutan : (existingRoomTps.length + added + 1))),
             deskripsiTP,
             iktpList
           };
           await dbPut('tp_iktp', tpObj);
-          added++;
+          if (matchedExisting) {
+            updatedCount++;
+          } else {
+            existingRoomTps.push(tpObj);
+            added++;
+          }
         }
 
         await loadActivePeriodData();
         renderTpIktpModule(document.getElementById('appContent'));
-        showToast(`Berhasil mengimpor ${added} TP beserta IKTP-nya dari Excel!`, 'success');
+        showToast(`Impor selesai: ${added} TP baru ditambahkan, ${updatedCount} TP yang sudah ada berhasil ditimpa/diperbarui!`, 'success');
       } catch (err) {
         showToast('Gagal mengimpor Excel TP & IKTP: ' + err.message, 'danger');
       }
