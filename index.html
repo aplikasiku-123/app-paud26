@@ -938,6 +938,65 @@
         <div class="modal-body" id="studentDetailBody"></div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT TP & IKTP -->
+  <div class="modal fade" id="tpModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content rounded-4 border-0 shadow">
+        <div class="modal-header bg-light">
+          <h5 class="modal-title fw-bold" id="tpModalTitle">Tambah TP & IKTP</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="tp_id" />
+          <div class="row g-3 mb-3">
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold">Elemen Capaian Pembelajaran</label>
+              <select id="tp_elemen" class="form-select">
+                <option value="AGAMA">A. Nilai Agama & Budi Pekerti</option>
+                <option value="JATI_DIRI">B. Jati Diri</option>
+                <option value="SAINS">C. Literasi & STEAM</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Kode TP</label>
+              <input type="text" id="tp_kodeTP" class="form-control" placeholder="Contoh: 1.1" />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">Urutan</label>
+              <input type="number" id="tp_urutan" class="form-control" value="1" />
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Deskripsi Tujuan Pembelajaran (TP) *</label>
+              <textarea id="tp_deskripsiTP" class="form-control" rows="2" placeholder="Tuliskan deskripsi tujuan pembelajaran..."></textarea>
+            </div>
+          </div>
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="fw-bold small text-primary">Daftar Indikator Ketercapaian (IKTP)</span>
+            <div class="d-flex align-items-center gap-2">
+              <span id="iktpCounterBadge" class="badge bg-secondary-subtle text-dark">1 / 10 IKTP</span>
+              <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="addIktpInputRow()">+ Tambah IKTP</button>
+            </div>
+          </div>
+          <div id="iktpRowsContainer" class="d-flex flex-column gap-2"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-primary" onclick="saveTpForm()">
+            <i class="bi bi-save me-1"></i> Simpan TP & IKTP
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap 5.3 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
   <!-- Firebase Cloud Storage Engine (Proyek: himpaudi-kamla) — Mode Cloud-First Hemat Kuota -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -1249,20 +1308,70 @@
 
           // Cadangan: jika data lama pernah disimpan per-dokumen di koleksi lama dan bundle belum ada
           if (count === 0) {
-            const legacyStores = ['school_profile', 'students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'narratives_reports'];
-            for (const st of legacyStores) {
+            const legacyStores = ['schools', 'periods', 'school_profile', 'students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'pilar_assessments', 'narratives_reports', 'app_meta'];
+            const schId = AppState?.activeSchoolId || '';
+            const clsId = AppState?.activeClassId || '';
+            const perId = AppState?.activePeriodId || '';
+            const schObj = AppState?.schools?.find(s => s.id === schId);
+            const clsObj = schObj?.classes?.find(c => c.classId === clsId);
+            const clsName = clsObj?.className || '';
+
+            // 1. Tarik daftar schools & periods lama dulu jika ada
+            for (const globalSt of ['schools', 'periods', 'app_meta']) {
+              if (this.quotaExceeded || !fbDb) break;
+              const gSnap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', globalSt));
+              for (const dSnap of gSnap.docs) {
+                const d = dSnap.data();
+                if (d) {
+                  if (!d.id) d.id = dSnap.id;
+                  await dbPutRawLocal(globalSt, d);
+                }
+              }
+            }
+
+            // 2. Tarik seluruh data kelas dari koleksi lama (cocokkan fleksibel & simpan semua ke lokal agar bisa dipulihkan)
+            const dataStores = ['school_profile', 'students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'pilar_assessments', 'narratives_reports'];
+            const foundRoomKeys = new Set();
+
+            for (const st of dataStores) {
               if (this.quotaExceeded || !fbDb) break;
               const colRef = collection(db, 'artifacts', appId, 'public', 'data', st);
               const qSnap = await getDocs(colRef);
               for (const dSnap of qSnap.docs) {
                 const d = dSnap.data();
-                if (d && (d.periodId === scopedKey || d.id === scopedKey)) {
-                  if (!d.id) d.id = dSnap.id;
-                  await dbPutRawLocal(st, d);
+                if (!d) continue;
+                if (!d.id) d.id = dSnap.id;
+
+                // Simpan semua record ke IndexedDB lokal agar muncul di daftar pemulihan
+                await dbPutRawLocal(st, d);
+                if (d.periodId) foundRoomKeys.add(d.periodId);
+
+                const isMatch =
+                  d.periodId === scopedKey ||
+                  d.id === scopedKey ||
+                  (typeof matchesActiveRoom === 'function' && (
+                    matchesActiveRoom(d.periodId, schId, clsId, perId, clsName) ||
+                    matchesActiveRoom(d.id, schId, clsId, perId, clsName)
+                  ));
+
+                if (isMatch) {
                   count++;
                 }
               }
             }
+
+            // Jika di kelas ini masih 0 tapi ditemukan data di ruang lama lain yang mirip sekolahnya, otomatis selaraskan
+            if (count === 0 && foundRoomKeys.size > 0) {
+              for (const rk of foundRoomKeys) {
+                if (rk.includes(schId) || rk === perId || rk === '2025_2026_GANJIL') {
+                  if (typeof migrateRoomDataToCurrent === 'function') {
+                    await migrateRoomDataToCurrent(rk, true);
+                    count++;
+                  }
+                }
+              }
+            }
+
             // Jika ditemukan dari koleksi lama, langsung kemas ke room_bundles agar selanjutnya super hemat kuota
             if (count > 0) {
               await this.pushRoomBundle(scopedKey);
@@ -1324,6 +1433,22 @@
 
       async pullAllFromCloud() {
         await this.pullGlobalDirectory();
+        // Juga cek koleksi lama 'schools' & 'periods' jika global_directory belum punya daftar sekolah lama
+        try {
+          const db = createFirestoreClient();
+          await this.ensureAuth();
+          for (const st of ['schools', 'periods', 'app_meta']) {
+            const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', st));
+            for (const dSnap of snap.docs) {
+              const d = dSnap.data();
+              if (d) {
+                if (!d.id) d.id = dSnap.id;
+                await dbPutRawLocal(st, d);
+              }
+            }
+          }
+        } catch (_) {}
+
         if (typeof getScopedPeriodKey === 'function' && AppState?.activeSchoolId && AppState?.activeClassId) {
           return await this.pullRoomBundle(getScopedPeriodKey());
         }
@@ -1351,8 +1476,20 @@
 
       async init() {
         const ok = await this.pullGlobalDirectory();
-        // Otomatis amankan & unggah data lokal yang sudah ada di laptop guru saat aplikasi dibuka
+        // Pastikan daftar sekolah lama dari koleksi 'schools' juga selalu terbaca saat halaman login dibuka
         if (ok && !this.quotaExceeded) {
+          try {
+            const db = createFirestoreClient();
+            const schSnap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'schools'));
+            for (const dSnap of schSnap.docs) {
+              const d = dSnap.data();
+              if (d) {
+                if (!d.id) d.id = dSnap.id;
+                await dbPutRawLocal('schools', d);
+              }
+            }
+          } catch (_) {}
+
           const localStudents = await dbGetAll('students');
           if (localStudents.length > 0) {
             this.uploadAllLocalToCloud().catch(() => {});
@@ -1778,7 +1915,7 @@
 
     function dbGetById(storeName, id) {
       return new Promise((resolve, reject) => {
-        if (!dbInstance || !id) return resolve(null);
+        if (!dbInstance) return resolve(null);
         const tx = dbInstance.transaction(storeName, 'readonly');
         const store = tx.objectStore(storeName);
         const req = store.get(id);
@@ -1788,16 +1925,51 @@
     }
 
     async function dbDelete(storeName, id) {
-      await new Promise((resolve, reject) => {
+      return new Promise((resolve, reject) => {
         if (!dbInstance) return resolve();
         const tx = dbInstance.transaction(storeName, 'readwrite');
         const store = tx.objectStore(storeName);
         const req = store.delete(id);
-        req.onsuccess = () => resolve();
+        req.onsuccess = () => {
+          if (window.CloudSync && typeof window.CloudSync.removeDoc === 'function') {
+            window.CloudSync.removeDoc(storeName, id);
+          }
+          resolve();
+        };
         req.onerror = (e) => reject(e.target.error);
       });
-      if (window.CloudSync && typeof window.CloudSync.removeDoc === 'function') {
-        await window.CloudSync.removeDoc(storeName, id);
+    }
+
+    async function migrateRoomDataToCurrent(oldKey, silent = false) {
+      const newKey = getScopedPeriodKey();
+      if (!oldKey || oldKey === newKey) return;
+      if (!silent) showToast('Memindahkan seluruh data ke ruang kelas aktif...', 'info');
+
+      const scopedStores = ['students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'pilar_assessments', 'narratives_reports'];
+      let moved = 0;
+      for (const st of scopedStores) {
+        const items = await dbGetAll(st);
+        for (const item of items) {
+          if (item.periodId === oldKey) {
+            const updated = { ...item, periodId: newKey };
+            if (typeof updated.id === 'string' && updated.id.includes(oldKey)) {
+              updated.id = updated.id.replace(oldKey, newKey);
+            }
+            await dbPut(st, updated);
+            moved++;
+          }
+        }
+      }
+
+      const oldProfile = await dbGetById('school_profile', oldKey);
+      if (oldProfile) {
+        await dbPut('school_profile', { ...oldProfile, id: newKey, periodId: newKey });
+      }
+
+      if (!silent) {
+        await loadActivePeriodData();
+        renderCurrentModule();
+        showToast(`Berhasil memulihkan ${moved} data ke ruang kelas aktif ini!`, 'success');
       }
     }
 
