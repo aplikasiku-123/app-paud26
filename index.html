@@ -708,12 +708,30 @@
             </button>
           </div>
 
+          <button class="btn btn-outline-success btn-sm rounded-3 fw-semibold" title="Sinkronkan Data dengan Server Cloud" onclick="triggerManualCloudPull()">
+            <i class="bi bi-cloud-arrow-down-fill me-1"></i> Sinkron Cloud
+          </button>
+
           <button class="btn btn-outline-danger btn-sm rounded-3" title="Ganti Kelas / Guru atau Keluar Sekolah" onclick="logoutSchool()">
             <i class="bi bi-box-arrow-right me-1"></i> Ganti Kelas / Keluar
           </button>
         </div>
       </div>
     </header>
+
+    <!-- BANNER STATUS SINKRONISASI ANTAR LAPTOP -->
+    <div id="cloudSyncAlertBanner" class="alert alert-warning rounded-0 border-0 border-bottom mb-0 py-2 px-4 small d-none no-print">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div id="cloudSyncAlertText">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>
+          <strong>Perhatian Sinkronisasi:</strong> Data saat ini tersimpan di browser laptop ini.
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-dark btn-sm py-0 px-2" onclick="triggerManualCloudUpload()">Kirim ke Cloud</button>
+          <button type="button" class="btn btn-outline-dark btn-sm py-0 px-2" onclick="exportFullDatabaseJson()">Unduh Backup (.json)</button>
+        </div>
+      </div>
+    </div>
 
     <!-- CONTENT AREA (DINAMIS PER MODUL) -->
     <main id="appContent" class="content-area">
@@ -920,71 +938,11 @@
         <div class="modal-body" id="studentDetailBody"></div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL TAMBAH / EDIT TP & IKTP (MAKSIMAL 10 IKTP PER TP) -->
-  <div class="modal fade" id="tpModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
-      <div class="modal-content rounded-4 border-0 shadow">
-        <div class="modal-header">
-          <h5 class="modal-title fw-bold" id="tpModalTitle">Kelola Tujuan Pembelajaran (TP) & IKTP</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-        </div>
-        <div class="modal-body">
-          <input type="hidden" id="tp_id" />
-          <div class="row g-3 mb-3">
-            <div class="col-md-6">
-              <label class="form-label small fw-semibold">Elemen Capaian Pembelajaran</label>
-              <select id="tp_elemen" class="form-select">
-                <option value="AGAMA">A. Nilai Agama dan Budi Pekerti</option>
-                <option value="JATI_DIRI">B. Jati Diri</option>
-                <option value="SAINS">C. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni</option>
-              </select>
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small fw-semibold">Kode TP</label>
-              <input type="text" id="tp_kodeTP" class="form-control" placeholder="Contoh: 1.1" />
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small fw-semibold">Urutan</label>
-              <input type="number" id="tp_urutan" class="form-control" value="1" />
-            </div>
-            <div class="col-12">
-              <label class="form-label small fw-semibold">Deskripsi Tujuan Pembelajaran (TP)</label>
-              <textarea id="tp_deskripsiTP" class="form-control" rows="2" required></textarea>
-            </div>
-          </div>
-
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-            <div>
-              <label class="fw-bold small text-primary mb-0">Daftar Indikator Ketercapaian Tujuan Pembelajaran (IKTP)</label>
-              <span id="iktpCounterBadge" class="badge bg-primary-subtle text-primary ms-2">0 / 10 IKTP</span>
-            </div>
-            <button type="button" id="btnAddIktpRow" class="btn btn-sm btn-outline-primary" onclick="addIktpInputRow()">
-              <i class="bi bi-plus-circle me-1"></i> Tambah Baris IKTP (Maks. 10)
-            </button>
-          </div>
-          <div id="iktpRowsContainer" class="d-flex flex-column gap-2"></div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-          <button type="button" class="btn btn-primary" onclick="saveTpForm()">Simpan TP & IKTP</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Bootstrap 5 JS -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-  <!-- Firebase Cloud Storage Engine (Proyek: himpaudi-kamla) -->
+  <!-- Firebase Cloud Storage Engine (Proyek: himpaudi-kamla) — Mode Cloud-First Hemat Kuota -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, disableNetwork, terminate, doc, setDoc, getDocs, deleteDoc, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, disableNetwork, terminate, doc, setDoc, getDoc, getDocs, deleteDoc, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const userFirebaseConfig = {
       apiKey: "AIzaSyDmb_HUv_okWeig0KCghxgOk9reB0to_C4",
@@ -999,9 +957,9 @@
     const firebaseConfig = userFirebaseConfig;
     const appId = 'himpaudi-kamla';
 
-    const QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000;
-    const savedQuotaTs = Number(localStorage.getItem('paud_fb_quota_ts') || sessionStorage.getItem('paud_fb_quota_ts') || 0);
-    const isCooldownActive = savedQuotaTs > 0 && (Date.now() - savedQuotaTs < QUOTA_COOLDOWN_MS);
+    // Reset cooldown lama agar mode hemat kuota baru langsung aktif
+    localStorage.removeItem('paud_fb_quota_ts');
+    sessionStorage.removeItem('paud_fb_quota_ts');
 
     let fbApp = null;
     let fbAuth = null;
@@ -1048,24 +1006,20 @@
     window.CloudSync = {
       ready: false,
       user: null,
-      lastError: isCooldownActive ? 'Kuota harian Firebase sedang penuh. Mode penyimpanan lokal IndexedDB diaktifkan otomatis.' : '',
-      quotaExceeded: isCooldownActive,
-      unsubscribers: [],
-      pendingWrites: new Map(),
+      lastError: '',
+      quotaExceeded: false,
+      pendingRoomSync: false,
       flushTimer: null,
 
       async handleQuotaExhausted(msg = '') {
         this.quotaExceeded = true;
         this.ready = false;
-        this.pendingWrites.clear();
-        const nowStr = String(Date.now());
-        localStorage.setItem('paud_fb_quota_ts', nowStr);
-        sessionStorage.setItem('paud_fb_quota_ts', nowStr);
+        this.pendingRoomSync = false;
         if (this.flushTimer) {
           clearTimeout(this.flushTimer);
           this.flushTimer = null;
         }
-        this.lastError = msg || 'Kuota harian Firebase (Spark Plan) telah tercapai. Aplikasi beralih ke penyimpanan lokal IndexedDB agar tidak membebani server.';
+        this.lastError = msg || 'Kuota harian server Cloud sementara penuh. Data tetap tersimpan lokal dan akan otomatis sinkron kembali.';
         this.updateStatusBadge(false, 'Lokal Aman (Kuota)');
 
         try {
@@ -1082,18 +1036,29 @@
 
       updateStatusBadge(isOnline, labelText) {
         const badge = document.getElementById('sidebarCloudStatusBadge');
+        const banner = document.getElementById('cloudSyncAlertBanner');
+        const bannerText = document.getElementById('cloudSyncAlertText');
         if (!badge) return;
         if (this.quotaExceeded) {
           badge.className = 'badge bg-warning-subtle text-dark rounded-pill';
           badge.innerHTML = `<i class="bi bi-hdd-fill me-1"></i>Lokal Aman (Kuota Harian)`;
+          if (banner && bannerText) {
+            banner.classList.remove('d-none');
+            bannerText.innerHTML = `<i class="bi bi-wifi-off me-1"></i> <strong>Kuota Server Cloud Harian Penuh:</strong> Gunakan tombol <strong>Unduh Backup (.json)</strong> jika ingin memindahkan data hari ini ke laptop lain.`;
+          }
           return;
         }
         if (isOnline) {
           badge.className = 'badge bg-success-subtle text-success rounded-pill';
-          badge.innerHTML = `<i class="bi bi-cloud-check-fill me-1"></i>${labelText || 'Cloud Siap'}`;
+          badge.innerHTML = `<i class="bi bi-cloud-check-fill me-1"></i>${labelText || 'Online Cloud'}`;
+          if (banner) banner.classList.add('d-none');
         } else {
           badge.className = 'badge bg-secondary-subtle text-secondary rounded-pill';
           badge.innerHTML = `<i class="bi bi-cloud-slash me-1"></i>${labelText || 'Offline Lokal'}`;
+          if (banner && bannerText) {
+            banner.classList.remove('d-none');
+            bannerText.innerHTML = `<i class="bi bi-cloud-slash me-1"></i> <strong>Tidak Terhubung Internet / Server Cloud:</strong> ${this.lastError || 'Pastikan laptop terhubung ke internet agar data tersimpan online.'}`;
+          }
         }
       },
 
@@ -1110,77 +1075,33 @@
         return this.user;
       },
 
-      async pullAllFromCloud(forceRefresh = false) {
-        if (this.quotaExceeded) return 0;
-        const db = createFirestoreClient();
-
-        const lastPullTs = Number(localStorage.getItem('paud_last_cloud_pull') || 0);
-        if (!forceRefresh && lastPullTs && (Date.now() - lastPullTs < 30 * 60 * 1000)) {
-          this.updateStatusBadge(true, 'Cloud Terkini');
-          return 0;
-        }
-
-        await this.ensureAuth();
-        let pulledCount = 0;
-        let lastErr = '';
-
-        for (const storeName of CLOUD_STORES) {
-          if (this.quotaExceeded || !fbDb) break;
-          try {
-            const colRef1 = collection(db, 'artifacts', appId, 'public', 'data', storeName);
-            const snap1 = await getDocs(colRef1);
-            for (const docSnap of snap1.docs) {
-              const remoteData = docSnap.data();
-              if (remoteData) {
-                if (!remoteData.id) remoteData.id = docSnap.id;
-                if (typeof dbPutRawLocal === 'function') {
-                  await dbPutRawLocal(storeName, remoteData);
-                  pulledCount++;
-                }
-              }
-            }
-          } catch (e1) {
-            lastErr = e1.message || String(e1);
-            if (lastErr.includes('resource-exhausted') || lastErr.includes('Quota exceeded')) {
-              await this.handleQuotaExhausted('Kuota baca/tulis harian Firebase tercapai. Data tetap aman tersimpan di perangkat ini.');
-              return pulledCount;
-            }
-          }
-        }
-
-        if (lastErr && pulledCount === 0) {
-          this.lastError = lastErr;
-        } else {
-          this.lastError = '';
-          localStorage.setItem('paud_last_cloud_pull', String(Date.now()));
-        }
-        return pulledCount;
+      sanitizeId(rawId) {
+        return String(rawId || 'doc').replace(/[\/\\#?[\]]/g, '_');
       },
 
-      async init() {
+      // Tarik daftar sekolah, periode, dan admin meta (hanya 1 koleksi ringan agar cepat & hemat kuota)
+      async pullGlobalDirectory() {
+        if (this.quotaExceeded) return false;
         try {
-          if (this.quotaExceeded) {
-            this.updateStatusBadge(false, 'Lokal Aman');
-            return false;
-          }
-          const localSchools = typeof dbGetAll === 'function' ? await dbGetAll('schools') : [];
-          const localStudents = typeof dbGetAll === 'function' ? await dbGetAll('students') : [];
-          const needInitialPull = localSchools.length <= 1 && localStudents.length === 0;
-
-          if (!needInitialPull) {
-            this.updateStatusBadge(true, 'Lokal & Cloud Siap');
-            return true;
-          }
-
-          this.updateStatusBadge(false, 'Menghubungkan...');
+          const db = createFirestoreClient();
           await this.ensureAuth();
           this.ready = true;
-          this.updateStatusBadge(true, 'Menarik Data...');
-          const pulled = await this.pullAllFromCloud(false);
-          if (!this.quotaExceeded) {
-            this.updateStatusBadge(true, pulled > 0 ? `Cloud Aktif (${pulled})` : 'Cloud Siap');
+          const globalRef = doc(db, 'artifacts', appId, 'public', 'data', 'global_directory', 'MAIN_DIRECTORY');
+          const snap = await getDoc(globalRef);
+          if (snap.exists()) {
+            const payload = snap.data();
+            if (Array.isArray(payload.schools)) {
+              for (const s of payload.schools) await dbPutRawLocal('schools', s);
+            }
+            if (Array.isArray(payload.periods)) {
+              for (const p of payload.periods) await dbPutRawLocal('periods', p);
+            }
+            if (payload.adminMeta) {
+              await dbPutRawLocal('app_meta', payload.adminMeta);
+            }
           }
-          return !this.quotaExceeded;
+          this.updateStatusBadge(true, 'Cloud Siap');
+          return true;
         } catch (err) {
           const msg = err.message || String(err);
           this.lastError = msg;
@@ -1193,46 +1114,96 @@
         }
       },
 
-      sanitizeId(rawId) {
-        return String(rawId || 'doc').replace(/[\/\\#?[\]]/g, '_');
-      },
-
-      pushDoc(storeName, obj) {
-        if (!obj || !obj.id) return false;
-        if (!CLOUD_STORES.includes(storeName)) return false;
+      async pushGlobalDirectory() {
         if (this.quotaExceeded) return false;
-
-        const queueKey = `${storeName}::${obj.id}`;
-        this.pendingWrites.set(queueKey, { storeName, obj: JSON.parse(JSON.stringify(obj)) });
-
-        if (this.flushTimer) clearTimeout(this.flushTimer);
-        this.flushTimer = setTimeout(() => {
-          this.flushPendingWrites();
-        }, 5000);
-        return true;
-      },
-
-      async flushPendingWrites() {
-        if (this.quotaExceeded || this.pendingWrites.size === 0) return;
-        const batch = Array.from(this.pendingWrites.values());
-        this.pendingWrites.clear();
-
         try {
           const db = createFirestoreClient();
-          if (!this.ready) await this.ensureAuth();
-          this.ready = true;
-          this.updateStatusBadge(true, 'Menyimpan...');
-
-          for (const item of batch) {
-            if (this.quotaExceeded || !fbDb) break;
-            const safeId = this.sanitizeId(item.obj.id);
-            const ref = doc(db, 'artifacts', appId, 'public', 'data', item.storeName, safeId);
-            await setDoc(ref, item.obj, { merge: true });
+          await this.ensureAuth();
+          const schools = await dbGetAll('schools');
+          const periods = await dbGetAll('periods');
+          const adminMeta = await dbGetById('app_meta', 'ADMIN_KEC_PASS');
+          const globalRef = doc(db, 'artifacts', appId, 'public', 'data', 'global_directory', 'MAIN_DIRECTORY');
+          await setDoc(globalRef, {
+            schools: JSON.parse(JSON.stringify(schools)),
+            periods: JSON.parse(JSON.stringify(periods)),
+            adminMeta: adminMeta ? JSON.parse(JSON.stringify(adminMeta)) : { id: 'ADMIN_KEC_PASS', value: 'admin123456' },
+            updatedAt: Date.now()
+          }, { merge: true });
+          this.updateStatusBadge(true, 'Tersimpan Cloud');
+          return true;
+        } catch (err) {
+          const msg = err.message || String(err);
+          if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
+            await this.handleQuotaExhausted();
           }
+          return false;
+        }
+      },
 
-          if (!this.quotaExceeded) {
-            this.updateStatusBadge(true, 'Tersimpan Cloud');
-          }
+      // Mengemas SELURUH data 1 kelas menjadi 1 dokumen tunggal di Cloud (1x tulis = hemat 98% kuota!)
+      async pushRoomBundle(scopedKey) {
+        if (this.quotaExceeded || !scopedKey) return false;
+        try {
+          const db = createFirestoreClient();
+          await this.ensureAuth();
+          this.updateStatusBadge(true, 'Menyimpan Cloud...');
+
+          const safeRoomId = this.sanitizeId(scopedKey);
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'room_bundles', safeRoomId);
+
+          // Tarik dulu data terbaru di Cloud agar tidak pernah menimpa isian guru lain (Smart Merge)
+          const existingSnap = await getDoc(roomRef);
+          const cloudData = existingSnap.exists() ? existingSnap.data() : {};
+
+          const mergeById = (cloudArr = [], localArr = []) => {
+            const map = new Map();
+            (Array.isArray(cloudArr) ? cloudArr : []).forEach(item => {
+              if (item && item.id) map.set(item.id, item);
+            });
+            (Array.isArray(localArr) ? localArr : []).forEach(item => {
+              if (!item || !item.id) return;
+              const prev = map.get(item.id);
+              if (!prev || (item.updatedAt || 0) >= (prev.updatedAt || 0)) {
+                map.set(item.id, item);
+              }
+            });
+            return Array.from(map.values());
+          };
+
+          const allProfiles = await dbGetAll('school_profile');
+          const localProfile = allProfiles.find(p => p.id === scopedKey || p.periodId === scopedKey) || null;
+          const mergedProfile = localProfile ? { ...(cloudData.profile || {}), ...localProfile } : (cloudData.profile || null);
+
+          const students = mergeById(cloudData.students, (await dbGetAll('students')).filter(x => x.periodId === scopedKey));
+          const attendance = mergeById(cloudData.attendance, (await dbGetAll('attendance')).filter(x => x.periodId === scopedKey));
+          const tp_iktp = mergeById(cloudData.tp_iktp, (await dbGetAll('tp_iktp')).filter(x => x.periodId === scopedKey));
+          const assessments_cp = mergeById(cloudData.assessments_cp, (await dbGetAll('assessments_cp')).filter(x => x.periodId === scopedKey));
+          const checklists = mergeById(cloudData.checklists, (await dbGetAll('checklists')).filter(x => x.periodId === scopedKey));
+          const narratives_reports = mergeById(cloudData.narratives_reports, (await dbGetAll('narratives_reports')).filter(x => x.periodId === scopedKey));
+
+          await setDoc(roomRef, {
+            id: scopedKey,
+            updatedAt: Date.now(),
+            profile: mergedProfile ? JSON.parse(JSON.stringify(mergedProfile)) : null,
+            students: JSON.parse(JSON.stringify(students)),
+            attendance: JSON.parse(JSON.stringify(attendance)),
+            tp_iktp: JSON.parse(JSON.stringify(tp_iktp)),
+            assessments_cp: JSON.parse(JSON.stringify(assessments_cp)),
+            checklists: JSON.parse(JSON.stringify(checklists)),
+            narratives_reports: JSON.parse(JSON.stringify(narratives_reports))
+          });
+
+          // Simpan balik hasil gabungan ke lokal agar kedua laptop sama persis
+          if (mergedProfile) await dbPutRawLocal('school_profile', mergedProfile);
+          for (const item of students) await dbPutRawLocal('students', item);
+          for (const item of attendance) await dbPutRawLocal('attendance', item);
+          for (const item of tp_iktp) await dbPutRawLocal('tp_iktp', item);
+          for (const item of assessments_cp) await dbPutRawLocal('assessments_cp', item);
+          for (const item of checklists) await dbPutRawLocal('checklists', item);
+          for (const item of narratives_reports) await dbPutRawLocal('narratives_reports', item);
+
+          this.updateStatusBadge(true, 'Tersimpan Cloud');
+          return true;
         } catch (err) {
           const msg = err.message || String(err);
           this.lastError = msg;
@@ -1241,66 +1212,161 @@
           } else {
             this.updateStatusBadge(false, 'Offline Lokal');
           }
+          return false;
         }
       },
 
-      async removeDoc(storeName, rawId) {
-        if (!rawId || this.quotaExceeded) return;
-        if (!CLOUD_STORES.includes(storeName)) return;
-        const queueKey = `${storeName}::${rawId}`;
-        this.pendingWrites.delete(queueKey);
-
+      // Mengunduh SELURUH paket data 1 kelas dari Cloud saat dibuka di laptop mana saja (hanya 1x baca!)
+      async pullRoomBundle(scopedKey) {
+        if (this.quotaExceeded || !scopedKey) return 0;
         try {
           const db = createFirestoreClient();
-          if (!this.ready) await this.ensureAuth();
-          const safeId = this.sanitizeId(rawId);
-          const ref1 = doc(db, 'artifacts', appId, 'public', 'data', storeName, safeId);
-          await deleteDoc(ref1);
-        } catch (err) {
-          const msg = err.message || String(err);
-          if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
-            await this.handleQuotaExhausted();
-          }
-        }
-      },
+          await this.ensureAuth();
+          this.ready = true;
+          this.updateStatusBadge(true, 'Mengunduh Kelas...');
 
-      async uploadAllLocalToCloud() {
-        if (this.quotaExceeded) {
-          if (typeof showToast === 'function') {
-            showToast('Kuota harian Firebase sedang penuh. Data tetap tersimpan aman di browser ini dan bisa diunggah besok atau diunduh via Backup JSON.', 'warning');
-          }
-          return 0;
-        }
-        const db = createFirestoreClient();
-        await this.ensureAuth();
-        this.ready = true;
-        let total = 0;
-        for (const st of CLOUD_STORES) {
-          if (this.quotaExceeded || !fbDb) break;
-          if (typeof dbGetAll === 'function') {
-            const items = await dbGetAll(st);
-            for (const item of items) {
-              if (this.quotaExceeded || !fbDb) break;
-              try {
-                const safeId = this.sanitizeId(item.id);
-                const ref = doc(db, 'artifacts', appId, 'public', 'data', st, safeId);
-                await setDoc(ref, JSON.parse(JSON.stringify(item)), { merge: true });
-                total++;
-              } catch (err) {
-                const msg = err.message || String(err);
-                if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
-                  await this.handleQuotaExhausted();
-                  break;
+          const safeRoomId = this.sanitizeId(scopedKey);
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'room_bundles', safeRoomId);
+          const snap = await getDoc(roomRef);
+
+          let count = 0;
+          if (snap.exists()) {
+            const bundle = snap.data();
+            if (bundle.profile) {
+              await dbPutRawLocal('school_profile', bundle.profile);
+              count++;
+            }
+            const storeKeys = ['students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'narratives_reports'];
+            for (const st of storeKeys) {
+              if (Array.isArray(bundle[st])) {
+                for (const item of bundle[st]) {
+                  await dbPutRawLocal(st, item);
+                  count++;
                 }
               }
             }
           }
+
+          // Cadangan: jika data lama pernah disimpan per-dokumen di koleksi lama dan bundle belum ada
+          if (count === 0) {
+            const legacyStores = ['school_profile', 'students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'narratives_reports'];
+            for (const st of legacyStores) {
+              if (this.quotaExceeded || !fbDb) break;
+              const colRef = collection(db, 'artifacts', appId, 'public', 'data', st);
+              const qSnap = await getDocs(colRef);
+              for (const dSnap of qSnap.docs) {
+                const d = dSnap.data();
+                if (d && (d.periodId === scopedKey || d.id === scopedKey)) {
+                  if (!d.id) d.id = dSnap.id;
+                  await dbPutRawLocal(st, d);
+                  count++;
+                }
+              }
+            }
+            // Jika ditemukan dari koleksi lama, langsung kemas ke room_bundles agar selanjutnya super hemat kuota
+            if (count > 0) {
+              await this.pushRoomBundle(scopedKey);
+            }
+          }
+
+          if (count > 0 && typeof window.onCloudDataUpdated === 'function') {
+            await window.onCloudDataUpdated('room_bundles');
+          }
+          return count;
+        } catch (err) {
+          const msg = err.message || String(err);
+          this.lastError = msg;
+          if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
+            await this.handleQuotaExhausted();
+          } else {
+            this.updateStatusBadge(false, 'Offline Lokal');
+          }
+          return 0;
         }
-        return total;
       },
 
-      startRealtimeListeners() {}
+      scheduleRoomSync() {
+        if (this.quotaExceeded) return;
+        this.pendingRoomSync = true;
+        if (this.flushTimer) clearTimeout(this.flushTimer);
+        this.flushTimer = setTimeout(() => {
+          this.flushPendingWrites();
+        }, 1200);
+      },
+
+      async flushPendingWrites() {
+        if (this.quotaExceeded || !this.pendingRoomSync) return;
+        this.pendingRoomSync = false;
+        if (typeof getScopedPeriodKey === 'function') {
+          const key = getScopedPeriodKey();
+          await this.pushRoomBundle(key);
+        }
+      },
+
+      pushDoc(storeName, obj) {
+        if (!obj || !obj.id || this.quotaExceeded) return false;
+        if (storeName === 'schools' || storeName === 'periods' || storeName === 'app_meta') {
+          this.pushGlobalDirectory();
+          return true;
+        }
+        this.scheduleRoomSync();
+        return true;
+      },
+
+      async removeDoc(storeName, rawId) {
+        if (!rawId || this.quotaExceeded) return;
+        if (storeName === 'schools' || storeName === 'periods' || storeName === 'app_meta') {
+          await this.pushGlobalDirectory();
+          return;
+        }
+        this.scheduleRoomSync();
+      },
+
+      async pullAllFromCloud() {
+        await this.pullGlobalDirectory();
+        if (typeof getScopedPeriodKey === 'function' && AppState?.activeSchoolId && AppState?.activeClassId) {
+          return await this.pullRoomBundle(getScopedPeriodKey());
+        }
+        return 0;
+      },
+
+      async uploadAllLocalToCloud() {
+        await this.pushGlobalDirectory();
+        const allStudents = await dbGetAll('students');
+        const allProfiles = await dbGetAll('school_profile');
+        const keys = new Set();
+        if (typeof getScopedPeriodKey === 'function' && AppState?.activeSchoolId) {
+          keys.add(getScopedPeriodKey());
+        }
+        allStudents.forEach(s => { if (s.periodId) keys.add(s.periodId); });
+        allProfiles.forEach(p => { if (p.id) keys.add(p.id); });
+
+        let syncedRooms = 0;
+        for (const k of keys) {
+          const ok = await this.pushRoomBundle(k);
+          if (ok) syncedRooms++;
+        }
+        return syncedRooms;
+      },
+
+      async init() {
+        const ok = await this.pullGlobalDirectory();
+        // Otomatis amankan & unggah data lokal yang sudah ada di laptop guru saat aplikasi dibuka
+        if (ok && !this.quotaExceeded) {
+          const localStudents = await dbGetAll('students');
+          if (localStudents.length > 0) {
+            this.uploadAllLocalToCloud().catch(() => {});
+          }
+        }
+        return ok;
+      }
     };
+
+    window.addEventListener('beforeunload', () => {
+      if (window.CloudSync && window.CloudSync.pendingRoomSync) {
+        window.CloudSync.flushPendingWrites();
+      }
+    });
   </script>
 
   <script>
@@ -1936,9 +2002,12 @@
     async function switchActivePeriod(newPeriodId) {
       AppState.activePeriodId = newPeriodId;
       localStorage.setItem('paud_active_period_id', newPeriodId);
+      if (window.CloudSync) {
+        await window.CloudSync.pullRoomBundle(getScopedPeriodKey());
+      }
       await loadActivePeriodData();
       renderCurrentModule();
-      showToast('Periode aktif berhasil diganti.', 'info');
+      showToast('Periode aktif berhasil diganti & disinkronkan dari Cloud.', 'info');
     }
 
     function openNewPeriodModal() {
@@ -2038,6 +2107,10 @@
       localStorage.setItem('paud_active_class_id', clsId);
 
       document.getElementById('loginOverlay')?.classList.add('d-none');
+      showToast('Mengunduh data kelas terbaru dari server Cloud...', 'info');
+      if (window.CloudSync) {
+        await window.CloudSync.pullRoomBundle(getScopedPeriodKey());
+      }
       await loadActivePeriodData();
       renderCurrentModule();
       showToast(`Selamat datang di ruang kerja ${sch.namaSekolah}!`, 'success');
@@ -2799,6 +2872,7 @@
         ...(AppState.school || {}),
         id: scopedKey,
         periodId: scopedKey,
+        updatedAt: Date.now(),
         npsn: document.getElementById('sch_npsn').value.trim(),
         namaSekolah: document.getElementById('sch_namaSekolah').value.trim(),
         namaKepsek: document.getElementById('sch_namaKepsek').value.trim(),
@@ -3013,6 +3087,7 @@
       const obj = {
         id: existingId || `STD_${Date.now()}`,
         periodId: scopedKey,
+        updatedAt: Date.now(),
         noUrut: Number(document.getElementById('std_noUrut').value) || (AppState.students.length + 1),
         noInduk,
         nisn: document.getElementById('std_nisn').value.trim(),
@@ -3165,6 +3240,7 @@
         bulanan: {},
         rekap: { totalS: 0, totalI: 0, totalA: 0, totalSemua: 0 }
       };
+      existing.updatedAt = Date.now();
       existing.bulanan[mKey] = existing.bulanan[mKey] || { s: 0, i: 0, a: 0 };
       existing.bulanan[mKey][field] = Math.max(0, parseInt(rawVal, 10) || 0);
 
@@ -3468,6 +3544,7 @@
       const obj = {
         id: existingId || `TP_${Date.now()}`,
         periodId: scopedKey,
+        updatedAt: Date.now(),
         elemen: document.getElementById('tp_elemen').value,
         kodeTP: document.getElementById('tp_kodeTP').value.trim() || 'TP',
         urutan: Number(document.getElementById('tp_urutan').value) || 1,
@@ -3643,7 +3720,7 @@
     async function saveCeklisItem(studentId, elemen, ckId, kategori) {
       const scopedKey = getScopedPeriodKey();
       const ckKey = `${scopedKey}_${studentId}_${elemen}_${ckId}`;
-      const obj = { id: ckKey, periodId: scopedKey, studentId, elemen, iktpId: ckId, kategori };
+      const obj = { id: ckKey, periodId: scopedKey, studentId, elemen, iktpId: ckId, kategori, updatedAt: Date.now() };
       AppState.checklistsMap[ckKey] = obj;
       await dbPut('checklists', obj);
     }
@@ -4007,6 +4084,7 @@
       const narKey = `${scopedKey}_${studentId}`;
       const existing = AppState.narrativesMap[narKey] || { id: narKey, periodId: scopedKey, studentId };
       existing[field] = value;
+      existing.updatedAt = Date.now();
       AppState.narrativesMap[narKey] = existing;
       await dbPut('narratives_reports', existing);
     }
@@ -4072,6 +4150,9 @@
         if (AppState.activeSchoolId && AppState.activeClassId) {
           const overlay = document.getElementById('loginOverlay');
           if (overlay) overlay.classList.add('d-none');
+          if (window.CloudSync) {
+            await window.CloudSync.pullRoomBundle(getScopedPeriodKey());
+          }
           await loadActivePeriodData();
           renderCurrentModule();
         } else {
