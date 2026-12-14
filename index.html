@@ -398,7 +398,7 @@
     @media print {
       @page {
         size: A4 portrait;
-        margin: 14mm 15mm;
+        margin: 10mm 14mm;
       }
       .sidebar, .top-header, .no-print, .btn, .sidebar-backdrop {
         display: none !important;
@@ -426,31 +426,41 @@
         box-shadow: none !important;
         padding: 0 !important;
         margin: 0 !important;
-        min-height: 255mm;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
+        min-height: auto !important;
+        display: block !important;
       }
       .rapor-page:last-child {
         page-break-after: auto;
         break-after: auto;
       }
-      .rapor-textarea {
+      .rapor-textarea,
+      .rapor-textarea-compact,
+      .rapor-print-box {
         border: 1px solid #cbd5e1 !important;
         background: #ffffff !important;
-        resize: none !important;
-        min-height: 155mm !important;
-        font-size: 11pt !important;
-        line-height: 1.65 !important;
+        overflow: visible !important;
+        height: auto !important;
+        max-height: none !important;
+        min-height: 18mm !important;
+        font-size: 9.8pt !important;
+        line-height: 1.48 !important;
+        white-space: pre-wrap !important;
+        word-wrap: break-word !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
       }
-      .rapor-textarea-compact {
-        border: 1px solid #cbd5e1 !important;
-        background: #ffffff !important;
-        resize: none !important;
-        min-height: 62mm !important;
-        font-size: 10.5pt !important;
-        line-height: 1.55 !important;
+      .rapor-textarea-editor {
+        display: none !important;
       }
+      .rapor-print-mirror {
+        display: block !important;
+      }
+    }
+
+    .rapor-textarea-editor {
+      overflow: hidden !important;
+      resize: none !important;
+      line-height: 1.55;
     }
 
     .rapor-page {
@@ -708,30 +718,12 @@
             </button>
           </div>
 
-          <button class="btn btn-outline-success btn-sm rounded-3 fw-semibold" title="Sinkronkan Data dengan Server Cloud" onclick="triggerManualCloudPull()">
-            <i class="bi bi-cloud-arrow-down-fill me-1"></i> Sinkron Cloud
-          </button>
-
           <button class="btn btn-outline-danger btn-sm rounded-3" title="Ganti Kelas / Guru atau Keluar Sekolah" onclick="logoutSchool()">
             <i class="bi bi-box-arrow-right me-1"></i> Ganti Kelas / Keluar
           </button>
         </div>
       </div>
     </header>
-
-    <!-- BANNER STATUS SINKRONISASI ANTAR LAPTOP -->
-    <div id="cloudSyncAlertBanner" class="alert alert-warning rounded-0 border-0 border-bottom mb-0 py-2 px-4 small d-none no-print">
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <div id="cloudSyncAlertText">
-          <i class="bi bi-exclamation-triangle-fill me-1"></i>
-          <strong>Perhatian Sinkronisasi:</strong> Data saat ini tersimpan di browser laptop ini.
-        </div>
-        <div class="d-flex gap-2">
-          <button type="button" class="btn btn-dark btn-sm py-0 px-2" onclick="triggerManualCloudUpload()">Kirim ke Cloud</button>
-          <button type="button" class="btn btn-outline-dark btn-sm py-0 px-2" onclick="exportFullDatabaseJson()">Unduh Backup (.json)</button>
-        </div>
-      </div>
-    </div>
 
     <!-- CONTENT AREA (DINAMIS PER MODUL) -->
     <main id="appContent" class="content-area">
@@ -943,26 +935,26 @@
     </div>
   </div>
 
-  <!-- MODAL TAMBAH / EDIT TP & IKTP -->
+  <!-- MODAL TAMBAH / EDIT TP & IKTP (MAKSIMAL 10 IKTP PER TP) -->
   <div class="modal fade" id="tpModal" tabindex="-1">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content rounded-4 border-0 shadow">
-        <div class="modal-header bg-light">
-          <h5 class="modal-title fw-bold" id="tpModalTitle">Tambah TP & IKTP</h5>
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="tpModalTitle">Kelola Tujuan Pembelajaran (TP) & IKTP</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
           <input type="hidden" id="tp_id" />
           <div class="row g-3 mb-3">
-            <div class="col-md-5">
+            <div class="col-md-6">
               <label class="form-label small fw-semibold">Elemen Capaian Pembelajaran</label>
               <select id="tp_elemen" class="form-select">
-                <option value="AGAMA">A. Nilai Agama & Budi Pekerti</option>
+                <option value="AGAMA">A. Nilai Agama dan Budi Pekerti</option>
                 <option value="JATI_DIRI">B. Jati Diri</option>
-                <option value="SAINS">C. Literasi & STEAM</option>
+                <option value="SAINS">C. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni</option>
               </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <label class="form-label small fw-semibold">Kode TP</label>
               <input type="text" id="tp_kodeTP" class="form-control" placeholder="Contoh: 1.1" />
             </div>
@@ -971,37 +963,38 @@
               <input type="number" id="tp_urutan" class="form-control" value="1" />
             </div>
             <div class="col-12">
-              <label class="form-label small fw-semibold">Deskripsi Tujuan Pembelajaran (TP) *</label>
-              <textarea id="tp_deskripsiTP" class="form-control" rows="2" placeholder="Tuliskan deskripsi tujuan pembelajaran..."></textarea>
+              <label class="form-label small fw-semibold">Deskripsi Tujuan Pembelajaran (TP)</label>
+              <textarea id="tp_deskripsiTP" class="form-control" rows="2" required></textarea>
             </div>
           </div>
-          <div class="d-flex align-items-center justify-content-between mb-2">
-            <span class="fw-bold small text-primary">Daftar Indikator Ketercapaian (IKTP)</span>
-            <div class="d-flex align-items-center gap-2">
-              <span id="iktpCounterBadge" class="badge bg-secondary-subtle text-dark">1 / 10 IKTP</span>
-              <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="addIktpInputRow()">+ Tambah IKTP</button>
+
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div>
+              <label class="fw-bold small text-primary mb-0">Daftar Indikator Ketercapaian Tujuan Pembelajaran (IKTP)</label>
+              <span id="iktpCounterBadge" class="badge bg-primary-subtle text-primary ms-2">0 / 10 IKTP</span>
             </div>
+            <button type="button" id="btnAddIktpRow" class="btn btn-sm btn-outline-primary" onclick="addIktpInputRow()">
+              <i class="bi bi-plus-circle me-1"></i> Tambah Baris IKTP (Maks. 10)
+            </button>
           </div>
           <div id="iktpRowsContainer" class="d-flex flex-column gap-2"></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-          <button type="button" class="btn btn-primary" onclick="saveTpForm()">
-            <i class="bi bi-save me-1"></i> Simpan TP & IKTP
-          </button>
+          <button type="button" class="btn btn-primary" onclick="saveTpForm()">Simpan TP & IKTP</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Bootstrap 5.3 JS Bundle -->
+  <!-- Bootstrap 5 JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-  <!-- Firebase Cloud Storage Engine (Proyek: himpaudi-kamla) — Mode Cloud-First Hemat Kuota -->
+  <!-- Firebase Cloud Storage Engine (Proyek: himpaudi-kamla) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, disableNetwork, terminate, doc, setDoc, getDoc, getDocs, deleteDoc, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, disableNetwork, terminate, doc, setDoc, getDocs, deleteDoc, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const userFirebaseConfig = {
       apiKey: "AIzaSyDmb_HUv_okWeig0KCghxgOk9reB0to_C4",
@@ -1016,9 +1009,9 @@
     const firebaseConfig = userFirebaseConfig;
     const appId = 'himpaudi-kamla';
 
-    // Reset cooldown lama agar mode hemat kuota baru langsung aktif
-    localStorage.removeItem('paud_fb_quota_ts');
-    sessionStorage.removeItem('paud_fb_quota_ts');
+    const QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+    const savedQuotaTs = Number(localStorage.getItem('paud_fb_quota_ts') || sessionStorage.getItem('paud_fb_quota_ts') || 0);
+    const isCooldownActive = savedQuotaTs > 0 && (Date.now() - savedQuotaTs < QUOTA_COOLDOWN_MS);
 
     let fbApp = null;
     let fbAuth = null;
@@ -1065,20 +1058,24 @@
     window.CloudSync = {
       ready: false,
       user: null,
-      lastError: '',
-      quotaExceeded: false,
-      pendingRoomSync: false,
+      lastError: isCooldownActive ? 'Kuota harian Firebase sedang penuh. Mode penyimpanan lokal IndexedDB diaktifkan otomatis.' : '',
+      quotaExceeded: isCooldownActive,
+      unsubscribers: [],
+      pendingWrites: new Map(),
       flushTimer: null,
 
       async handleQuotaExhausted(msg = '') {
         this.quotaExceeded = true;
         this.ready = false;
-        this.pendingRoomSync = false;
+        this.pendingWrites.clear();
+        const nowStr = String(Date.now());
+        localStorage.setItem('paud_fb_quota_ts', nowStr);
+        sessionStorage.setItem('paud_fb_quota_ts', nowStr);
         if (this.flushTimer) {
           clearTimeout(this.flushTimer);
           this.flushTimer = null;
         }
-        this.lastError = msg || 'Kuota harian server Cloud sementara penuh. Data tetap tersimpan lokal dan akan otomatis sinkron kembali.';
+        this.lastError = msg || 'Kuota harian Firebase (Spark Plan) telah tercapai. Aplikasi beralih ke penyimpanan lokal IndexedDB agar tidak membebani server.';
         this.updateStatusBadge(false, 'Lokal Aman (Kuota)');
 
         try {
@@ -1095,29 +1092,18 @@
 
       updateStatusBadge(isOnline, labelText) {
         const badge = document.getElementById('sidebarCloudStatusBadge');
-        const banner = document.getElementById('cloudSyncAlertBanner');
-        const bannerText = document.getElementById('cloudSyncAlertText');
         if (!badge) return;
         if (this.quotaExceeded) {
           badge.className = 'badge bg-warning-subtle text-dark rounded-pill';
           badge.innerHTML = `<i class="bi bi-hdd-fill me-1"></i>Lokal Aman (Kuota Harian)`;
-          if (banner && bannerText) {
-            banner.classList.remove('d-none');
-            bannerText.innerHTML = `<i class="bi bi-wifi-off me-1"></i> <strong>Kuota Server Cloud Harian Penuh:</strong> Gunakan tombol <strong>Unduh Backup (.json)</strong> jika ingin memindahkan data hari ini ke laptop lain.`;
-          }
           return;
         }
         if (isOnline) {
           badge.className = 'badge bg-success-subtle text-success rounded-pill';
-          badge.innerHTML = `<i class="bi bi-cloud-check-fill me-1"></i>${labelText || 'Online Cloud'}`;
-          if (banner) banner.classList.add('d-none');
+          badge.innerHTML = `<i class="bi bi-cloud-check-fill me-1"></i>${labelText || 'Cloud Siap'}`;
         } else {
           badge.className = 'badge bg-secondary-subtle text-secondary rounded-pill';
           badge.innerHTML = `<i class="bi bi-cloud-slash me-1"></i>${labelText || 'Offline Lokal'}`;
-          if (banner && bannerText) {
-            banner.classList.remove('d-none');
-            bannerText.innerHTML = `<i class="bi bi-cloud-slash me-1"></i> <strong>Tidak Terhubung Internet / Server Cloud:</strong> ${this.lastError || 'Pastikan laptop terhubung ke internet agar data tersimpan online.'}`;
-          }
         }
       },
 
@@ -1134,378 +1120,204 @@
         return this.user;
       },
 
+      async pullAllFromCloud(forceRefresh = false) {
+        if (this.quotaExceeded) return 0;
+        const db = createFirestoreClient();
+
+        const lastPullTs = Number(localStorage.getItem('paud_last_cloud_pull') || 0);
+        if (!forceRefresh && lastPullTs && (Date.now() - lastPullTs < 5 * 60 * 1000)) {
+          this.updateStatusBadge(true, 'Cloud Terkini');
+          return 0;
+        }
+
+        await this.ensureAuth();
+        let pulledCount = 0;
+        let lastErr = '';
+
+        const pathBuilders = [
+          (st) => collection(db, 'artifacts', appId, 'public', 'data', st),
+          (st) => collection(db, 'artifacts', 'default-app-id', 'public', 'data', st),
+          (st) => collection(db, st)
+        ];
+
+        for (const storeName of CLOUD_STORES) {
+          if (this.quotaExceeded || !fbDb) break;
+          for (const buildCol of pathBuilders) {
+            if (this.quotaExceeded || !fbDb) break;
+            try {
+              const snap = await getDocs(buildCol(storeName));
+              for (const docSnap of snap.docs) {
+                const remoteData = docSnap.data();
+                if (remoteData) {
+                  if (!remoteData.id) remoteData.id = docSnap.id;
+                  if (typeof dbPutRawLocal === 'function') {
+                    await dbPutRawLocal(storeName, remoteData);
+                    pulledCount++;
+                  }
+                }
+              }
+            } catch (e1) {
+              lastErr = e1.message || String(e1);
+              if (lastErr.includes('resource-exhausted') || lastErr.includes('Quota exceeded')) {
+                await this.handleQuotaExhausted('Kuota baca/tulis harian Firebase tercapai. Data tetap aman tersimpan di perangkat ini.');
+                return pulledCount;
+              }
+            }
+          }
+        }
+
+        if (lastErr && pulledCount === 0) {
+          this.lastError = lastErr;
+        } else {
+          this.lastError = '';
+          localStorage.setItem('paud_last_cloud_pull', String(Date.now()));
+        }
+        return pulledCount;
+      },
+
+      async init() {
+        try {
+          if (this.quotaExceeded) {
+            this.updateStatusBadge(false, 'Lokal Aman');
+            return false;
+          }
+          const localStudents = typeof dbGetAll === 'function' ? await dbGetAll('students') : [];
+          const needInitialPull = localStudents.length === 0;
+
+          this.updateStatusBadge(false, 'Menghubungkan...');
+          await this.ensureAuth();
+          this.ready = true;
+
+          if (needInitialPull) {
+            this.updateStatusBadge(true, 'Menarik Data...');
+            const pulled = await this.pullAllFromCloud(true);
+            if (!this.quotaExceeded) {
+              this.updateStatusBadge(true, pulled > 0 ? `Cloud Aktif (${pulled})` : 'Cloud Siap');
+            }
+          } else {
+            this.updateStatusBadge(true, 'Cloud Siap');
+          }
+          return !this.quotaExceeded;
+        } catch (err) {
+          const msg = err.message || String(err);
+          this.lastError = msg;
+          if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
+            await this.handleQuotaExhausted();
+          } else {
+            this.updateStatusBadge(false, 'Offline Lokal');
+          }
+          return false;
+        }
+      },
+
       sanitizeId(rawId) {
         return String(rawId || 'doc').replace(/[\/\\#?[\]]/g, '_');
       },
 
-      // Tarik daftar sekolah, periode, dan admin meta (hanya 1 koleksi ringan agar cepat & hemat kuota)
-      async pullGlobalDirectory() {
+      pushDoc(storeName, obj) {
+        if (!obj || !obj.id) return false;
+        if (!CLOUD_STORES.includes(storeName)) return false;
         if (this.quotaExceeded) return false;
-        try {
-          const db = createFirestoreClient();
-          await this.ensureAuth();
-          this.ready = true;
-          const globalRef = doc(db, 'artifacts', appId, 'public', 'data', 'global_directory', 'MAIN_DIRECTORY');
-          const snap = await getDoc(globalRef);
-          if (snap.exists()) {
-            const payload = snap.data();
-            if (Array.isArray(payload.schools)) {
-              for (const s of payload.schools) await dbPutRawLocal('schools', s);
-            }
-            if (Array.isArray(payload.periods)) {
-              for (const p of payload.periods) await dbPutRawLocal('periods', p);
-            }
-            if (payload.adminMeta) {
-              await dbPutRawLocal('app_meta', payload.adminMeta);
-            }
-          }
-          this.updateStatusBadge(true, 'Cloud Siap');
-          return true;
-        } catch (err) {
-          const msg = err.message || String(err);
-          this.lastError = msg;
-          if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
-            await this.handleQuotaExhausted();
-          } else {
-            this.updateStatusBadge(false, 'Offline Lokal');
-          }
-          return false;
-        }
-      },
 
-      async pushGlobalDirectory() {
-        if (this.quotaExceeded) return false;
-        try {
-          const db = createFirestoreClient();
-          await this.ensureAuth();
-          const schools = await dbGetAll('schools');
-          const periods = await dbGetAll('periods');
-          const adminMeta = await dbGetById('app_meta', 'ADMIN_KEC_PASS');
-          const globalRef = doc(db, 'artifacts', appId, 'public', 'data', 'global_directory', 'MAIN_DIRECTORY');
-          await setDoc(globalRef, {
-            schools: JSON.parse(JSON.stringify(schools)),
-            periods: JSON.parse(JSON.stringify(periods)),
-            adminMeta: adminMeta ? JSON.parse(JSON.stringify(adminMeta)) : { id: 'ADMIN_KEC_PASS', value: 'admin123456' },
-            updatedAt: Date.now()
-          }, { merge: true });
-          this.updateStatusBadge(true, 'Tersimpan Cloud');
-          return true;
-        } catch (err) {
-          const msg = err.message || String(err);
-          if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
-            await this.handleQuotaExhausted();
-          }
-          return false;
-        }
-      },
+        const queueKey = `${storeName}::${obj.id}`;
+        this.pendingWrites.set(queueKey, { storeName, obj: JSON.parse(JSON.stringify(obj)) });
 
-      // Mengemas SELURUH data 1 kelas menjadi 1 dokumen tunggal di Cloud (1x tulis = hemat 98% kuota!)
-      async pushRoomBundle(scopedKey) {
-        if (this.quotaExceeded || !scopedKey) return false;
-        try {
-          const db = createFirestoreClient();
-          await this.ensureAuth();
-          this.updateStatusBadge(true, 'Menyimpan Cloud...');
-
-          const safeRoomId = this.sanitizeId(scopedKey);
-          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'room_bundles', safeRoomId);
-
-          // Tarik dulu data terbaru di Cloud agar tidak pernah menimpa isian guru lain (Smart Merge)
-          const existingSnap = await getDoc(roomRef);
-          const cloudData = existingSnap.exists() ? existingSnap.data() : {};
-
-          const mergeById = (cloudArr = [], localArr = []) => {
-            const map = new Map();
-            (Array.isArray(cloudArr) ? cloudArr : []).forEach(item => {
-              if (item && item.id) map.set(item.id, item);
-            });
-            (Array.isArray(localArr) ? localArr : []).forEach(item => {
-              if (!item || !item.id) return;
-              const prev = map.get(item.id);
-              if (!prev || (item.updatedAt || 0) >= (prev.updatedAt || 0)) {
-                map.set(item.id, item);
-              }
-            });
-            return Array.from(map.values());
-          };
-
-          const allProfiles = await dbGetAll('school_profile');
-          const localProfile = allProfiles.find(p => p.id === scopedKey || p.periodId === scopedKey) || null;
-          const mergedProfile = localProfile ? { ...(cloudData.profile || {}), ...localProfile } : (cloudData.profile || null);
-
-          const students = mergeById(cloudData.students, (await dbGetAll('students')).filter(x => x.periodId === scopedKey));
-          const attendance = mergeById(cloudData.attendance, (await dbGetAll('attendance')).filter(x => x.periodId === scopedKey));
-          const tp_iktp = mergeById(cloudData.tp_iktp, (await dbGetAll('tp_iktp')).filter(x => x.periodId === scopedKey));
-          const assessments_cp = mergeById(cloudData.assessments_cp, (await dbGetAll('assessments_cp')).filter(x => x.periodId === scopedKey));
-          const checklists = mergeById(cloudData.checklists, (await dbGetAll('checklists')).filter(x => x.periodId === scopedKey));
-          const narratives_reports = mergeById(cloudData.narratives_reports, (await dbGetAll('narratives_reports')).filter(x => x.periodId === scopedKey));
-
-          await setDoc(roomRef, {
-            id: scopedKey,
-            updatedAt: Date.now(),
-            profile: mergedProfile ? JSON.parse(JSON.stringify(mergedProfile)) : null,
-            students: JSON.parse(JSON.stringify(students)),
-            attendance: JSON.parse(JSON.stringify(attendance)),
-            tp_iktp: JSON.parse(JSON.stringify(tp_iktp)),
-            assessments_cp: JSON.parse(JSON.stringify(assessments_cp)),
-            checklists: JSON.parse(JSON.stringify(checklists)),
-            narratives_reports: JSON.parse(JSON.stringify(narratives_reports))
-          });
-
-          // Simpan balik hasil gabungan ke lokal agar kedua laptop sama persis
-          if (mergedProfile) await dbPutRawLocal('school_profile', mergedProfile);
-          for (const item of students) await dbPutRawLocal('students', item);
-          for (const item of attendance) await dbPutRawLocal('attendance', item);
-          for (const item of tp_iktp) await dbPutRawLocal('tp_iktp', item);
-          for (const item of assessments_cp) await dbPutRawLocal('assessments_cp', item);
-          for (const item of checklists) await dbPutRawLocal('checklists', item);
-          for (const item of narratives_reports) await dbPutRawLocal('narratives_reports', item);
-
-          this.updateStatusBadge(true, 'Tersimpan Cloud');
-          return true;
-        } catch (err) {
-          const msg = err.message || String(err);
-          this.lastError = msg;
-          if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
-            await this.handleQuotaExhausted();
-          } else {
-            this.updateStatusBadge(false, 'Offline Lokal');
-          }
-          return false;
-        }
-      },
-
-      // Mengunduh SELURUH paket data 1 kelas dari Cloud saat dibuka di laptop mana saja (hanya 1x baca!)
-      async pullRoomBundle(scopedKey) {
-        if (this.quotaExceeded || !scopedKey) return 0;
-        try {
-          const db = createFirestoreClient();
-          await this.ensureAuth();
-          this.ready = true;
-          this.updateStatusBadge(true, 'Mengunduh Kelas...');
-
-          const safeRoomId = this.sanitizeId(scopedKey);
-          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'room_bundles', safeRoomId);
-          const snap = await getDoc(roomRef);
-
-          let count = 0;
-          let bundleStudentCount = 0;
-          if (snap.exists()) {
-            const bundle = snap.data();
-            if (bundle.profile) {
-              await dbPutRawLocal('school_profile', bundle.profile);
-              count++;
-            }
-            const storeKeys = ['students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'narratives_reports'];
-            for (const st of storeKeys) {
-              if (Array.isArray(bundle[st])) {
-                if (st === 'students') bundleStudentCount = bundle[st].length;
-                for (const item of bundle[st]) {
-                  await dbPutRawLocal(st, item);
-                  count++;
-                }
-              }
-            }
-          }
-
-          // Selalu periksa koleksi lama jika di bundle belum ada data siswa (bundleStudentCount === 0)
-          if (bundleStudentCount === 0) {
-            const schId = AppState?.activeSchoolId || '';
-            const clsId = AppState?.activeClassId || '';
-            const perId = AppState?.activePeriodId || '';
-            const schObj = AppState?.schools?.find(s => s.id === schId);
-            const clsObj = schObj?.classes?.find(c => c.classId === clsId);
-            const clsName = clsObj?.className || '';
-
-            // 1. Tarik daftar schools & periods lama dulu jika ada
-            for (const globalSt of ['schools', 'periods', 'app_meta']) {
-              if (this.quotaExceeded || !fbDb) break;
-              const gSnap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', globalSt));
-              for (const dSnap of gSnap.docs) {
-                const d = dSnap.data();
-                if (d) {
-                  if (!d.id) d.id = dSnap.id;
-                  await dbPutRawLocal(globalSt, d);
-                }
-              }
-            }
-
-            // 2. Tarik seluruh data kelas dari koleksi lama (simpan semua ke lokal & hitung kecocokan)
-            const dataStores = ['school_profile', 'students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'pilar_assessments', 'narratives_reports'];
-            const foundRoomKeys = new Set();
-            let matchedStudentCount = 0;
-
-            for (const st of dataStores) {
-              if (this.quotaExceeded || !fbDb) break;
-              const colRef = collection(db, 'artifacts', appId, 'public', 'data', st);
-              const qSnap = await getDocs(colRef);
-              for (const dSnap of qSnap.docs) {
-                const d = dSnap.data();
-                if (!d) continue;
-                if (!d.id) d.id = dSnap.id;
-
-                await dbPutRawLocal(st, d);
-                if (d.periodId) foundRoomKeys.add(d.periodId);
-
-                const isMatch =
-                  d.periodId === scopedKey ||
-                  d.id === scopedKey ||
-                  (typeof matchesActiveRoom === 'function' && (
-                    matchesActiveRoom(d.periodId, schId, clsId, perId, clsName) ||
-                    matchesActiveRoom(d.id, schId, clsId, perId, clsName)
-                  ));
-
-                if (isMatch) {
-                  count++;
-                  if (st === 'students') matchedStudentCount++;
-                }
-              }
-            }
-
-            // Jika di kelas ini masih 0 siswa tapi ditemukan data siswa di ruang lama sekolah ini, selaraskan otomatis
-            if (matchedStudentCount === 0 && foundRoomKeys.size > 0) {
-              for (const rk of foundRoomKeys) {
-                if (rk.includes(schId) || rk === perId || rk === '2025_2026_GANJIL') {
-                  if (typeof migrateRoomDataToCurrent === 'function') {
-                    await migrateRoomDataToCurrent(rk, true);
-                    count++;
-                  }
-                }
-              }
-            }
-
-            // Hanya kemas ulang ke room_bundles jika memang ditemukan data siswa/penilaian dari koleksi lama
-            if (matchedStudentCount > 0) {
-              await this.pushRoomBundle(scopedKey);
-            }
-          }
-
-          if (count > 0 && typeof window.onCloudDataUpdated === 'function') {
-            await window.onCloudDataUpdated('room_bundles');
-          }
-          return count;
-        } catch (err) {
-          const msg = err.message || String(err);
-          this.lastError = msg;
-          if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
-            await this.handleQuotaExhausted();
-          } else {
-            this.updateStatusBadge(false, 'Offline Lokal');
-          }
-          return 0;
-        }
-      },
-
-      scheduleRoomSync() {
-        if (this.quotaExceeded) return;
-        this.pendingRoomSync = true;
         if (this.flushTimer) clearTimeout(this.flushTimer);
         this.flushTimer = setTimeout(() => {
           this.flushPendingWrites();
-        }, 1200);
+        }, 3000);
+        return true;
       },
 
       async flushPendingWrites() {
-        if (this.quotaExceeded || !this.pendingRoomSync) return;
-        this.pendingRoomSync = false;
-        if (typeof getScopedPeriodKey === 'function') {
-          const key = getScopedPeriodKey();
-          await this.pushRoomBundle(key);
-        }
-      },
+        if (this.quotaExceeded || this.pendingWrites.size === 0) return;
+        const batch = Array.from(this.pendingWrites.values());
+        this.pendingWrites.clear();
 
-      pushDoc(storeName, obj) {
-        if (!obj || !obj.id || this.quotaExceeded) return false;
-        if (storeName === 'schools' || storeName === 'periods' || storeName === 'app_meta') {
-          this.pushGlobalDirectory();
-          return true;
+        try {
+          const db = createFirestoreClient();
+          if (!this.ready) await this.ensureAuth();
+          this.ready = true;
+          this.updateStatusBadge(true, 'Menyimpan...');
+
+          for (const item of batch) {
+            if (this.quotaExceeded || !fbDb) break;
+            const safeId = this.sanitizeId(item.obj.id);
+            const ref = doc(db, 'artifacts', appId, 'public', 'data', item.storeName, safeId);
+            await setDoc(ref, item.obj, { merge: true });
+          }
+
+          if (!this.quotaExceeded) {
+            this.updateStatusBadge(true, 'Tersimpan Cloud');
+          }
+        } catch (err) {
+          const msg = err.message || String(err);
+          this.lastError = msg;
+          if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
+            await this.handleQuotaExhausted();
+          } else {
+            this.updateStatusBadge(false, 'Offline Lokal');
+          }
         }
-        this.scheduleRoomSync();
-        return true;
       },
 
       async removeDoc(storeName, rawId) {
         if (!rawId || this.quotaExceeded) return;
-        if (storeName === 'schools' || storeName === 'periods' || storeName === 'app_meta') {
-          await this.pushGlobalDirectory();
-          return;
-        }
-        this.scheduleRoomSync();
-      },
+        if (!CLOUD_STORES.includes(storeName)) return;
+        const queueKey = `${storeName}::${rawId}`;
+        this.pendingWrites.delete(queueKey);
 
-      async pullAllFromCloud() {
-        await this.pullGlobalDirectory();
-        // Juga cek koleksi lama 'schools' & 'periods' jika global_directory belum punya daftar sekolah lama
         try {
           const db = createFirestoreClient();
-          await this.ensureAuth();
-          for (const st of ['schools', 'periods', 'app_meta']) {
-            const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', st));
-            for (const dSnap of snap.docs) {
-              const d = dSnap.data();
-              if (d) {
-                if (!d.id) d.id = dSnap.id;
-                await dbPutRawLocal(st, d);
-              }
-            }
+          if (!this.ready) await this.ensureAuth();
+          const safeId = this.sanitizeId(rawId);
+          const ref1 = doc(db, 'artifacts', appId, 'public', 'data', storeName, safeId);
+          await deleteDoc(ref1);
+        } catch (err) {
+          const msg = err.message || String(err);
+          if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
+            await this.handleQuotaExhausted();
           }
-        } catch (_) {}
-
-        if (typeof getScopedPeriodKey === 'function' && AppState?.activeSchoolId && AppState?.activeClassId) {
-          return await this.pullRoomBundle(getScopedPeriodKey());
         }
-        return 0;
       },
 
       async uploadAllLocalToCloud() {
-        await this.pushGlobalDirectory();
-        const allStudents = await dbGetAll('students');
-        const allProfiles = await dbGetAll('school_profile');
-        const keys = new Set();
-        if (typeof getScopedPeriodKey === 'function' && AppState?.activeSchoolId) {
-          keys.add(getScopedPeriodKey());
+        if (this.quotaExceeded) {
+          if (typeof showToast === 'function') {
+            showToast('Kuota harian Firebase sedang penuh. Data tetap tersimpan aman di browser ini dan bisa diunggah besok atau diunduh via Backup JSON.', 'warning');
+          }
+          return 0;
         }
-        allStudents.forEach(s => { if (s.periodId) keys.add(s.periodId); });
-        allProfiles.forEach(p => { if (p.id) keys.add(p.id); });
-
-        let syncedRooms = 0;
-        for (const k of keys) {
-          const ok = await this.pushRoomBundle(k);
-          if (ok) syncedRooms++;
-        }
-        return syncedRooms;
-      },
-
-      async init() {
-        const ok = await this.pullGlobalDirectory();
-        // Pastikan daftar sekolah lama dari koleksi 'schools' juga selalu terbaca saat halaman login dibuka
-        if (ok && !this.quotaExceeded) {
-          try {
-            const db = createFirestoreClient();
-            const schSnap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'schools'));
-            for (const dSnap of schSnap.docs) {
-              const d = dSnap.data();
-              if (d) {
-                if (!d.id) d.id = dSnap.id;
-                await dbPutRawLocal('schools', d);
+        const db = createFirestoreClient();
+        await this.ensureAuth();
+        this.ready = true;
+        let total = 0;
+        for (const st of CLOUD_STORES) {
+          if (this.quotaExceeded || !fbDb) break;
+          if (typeof dbGetAll === 'function') {
+            const items = await dbGetAll(st);
+            for (const item of items) {
+              if (this.quotaExceeded || !fbDb) break;
+              try {
+                const safeId = this.sanitizeId(item.id);
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', st, safeId);
+                await setDoc(ref, JSON.parse(JSON.stringify(item)), { merge: true });
+                total++;
+              } catch (err) {
+                const msg = err.message || String(err);
+                if (msg.includes('resource-exhausted') || msg.includes('Quota exceeded')) {
+                  await this.handleQuotaExhausted();
+                  break;
+                }
               }
             }
-          } catch (_) {}
-
-          const localStudents = await dbGetAll('students');
-          if (localStudents.length > 0) {
-            this.uploadAllLocalToCloud().catch(() => {});
           }
         }
-        return ok;
-      }
-    };
+        return total;
+      },
 
-    window.addEventListener('beforeunload', () => {
-      if (window.CloudSync && window.CloudSync.pendingRoomSync) {
-        window.CloudSync.flushPendingWrites();
-      }
-    });
+      startRealtimeListeners() {}
+    };
   </script>
 
   <script>
@@ -1917,7 +1729,7 @@
 
     function dbGetById(storeName, id) {
       return new Promise((resolve, reject) => {
-        if (!dbInstance) return resolve(null);
+        if (!dbInstance || !id) return resolve(null);
         const tx = dbInstance.transaction(storeName, 'readonly');
         const store = tx.objectStore(storeName);
         const req = store.get(id);
@@ -1927,51 +1739,16 @@
     }
 
     async function dbDelete(storeName, id) {
-      return new Promise((resolve, reject) => {
+      await new Promise((resolve, reject) => {
         if (!dbInstance) return resolve();
         const tx = dbInstance.transaction(storeName, 'readwrite');
         const store = tx.objectStore(storeName);
         const req = store.delete(id);
-        req.onsuccess = () => {
-          if (window.CloudSync && typeof window.CloudSync.removeDoc === 'function') {
-            window.CloudSync.removeDoc(storeName, id);
-          }
-          resolve();
-        };
+        req.onsuccess = () => resolve();
         req.onerror = (e) => reject(e.target.error);
       });
-    }
-
-    async function migrateRoomDataToCurrent(oldKey, silent = false) {
-      const newKey = getScopedPeriodKey();
-      if (!oldKey || oldKey === newKey) return;
-      if (!silent) showToast('Memindahkan seluruh data ke ruang kelas aktif...', 'info');
-
-      const scopedStores = ['students', 'attendance', 'tp_iktp', 'assessments_cp', 'checklists', 'pilar_assessments', 'narratives_reports'];
-      let moved = 0;
-      for (const st of scopedStores) {
-        const items = await dbGetAll(st);
-        for (const item of items) {
-          if (item.periodId === oldKey) {
-            const updated = { ...item, periodId: newKey };
-            if (typeof updated.id === 'string' && updated.id.includes(oldKey)) {
-              updated.id = updated.id.replace(oldKey, newKey);
-            }
-            await dbPut(st, updated);
-            moved++;
-          }
-        }
-      }
-
-      const oldProfile = await dbGetById('school_profile', oldKey);
-      if (oldProfile) {
-        await dbPut('school_profile', { ...oldProfile, id: newKey, periodId: newKey });
-      }
-
-      if (!silent) {
-        await loadActivePeriodData();
-        renderCurrentModule();
-        showToast(`Berhasil memulihkan ${moved} data ke ruang kelas aktif ini!`, 'success');
+      if (window.CloudSync && typeof window.CloudSync.removeDoc === 'function') {
+        await window.CloudSync.removeDoc(storeName, id);
       }
     }
 
@@ -2124,81 +1901,48 @@
 
       const allStudents = await dbGetAll('students');
       let roomStudents = allStudents.filter(s => matchesActiveRoom(s.periodId, schId, clsId, perId, clsName) && s.isActive !== false);
-      // Fallback: jika data siswa lama tersimpan tanpa prefix sekolah/kelas atau berbeda penulisan kelas
-      if (roomStudents.length === 0 && allStudents.length > 0) {
-        const normSch = normalizeRoomToken(schId);
-        const fallbackStudents = allStudents.filter(s =>
-          s.isActive !== false &&
-          (
-            s.periodId === perId ||
-            normalizeRoomToken(s.periodId).includes(normSch) ||
-            AppState.schools.length <= 1
-          )
-        );
-        if (fallbackStudents.length > 0) {
-          roomStudents = fallbackStudents;
-        }
+      if (roomStudents.length === 0 && window.CloudSync && !window.CloudSync.quotaExceeded) {
+        await window.CloudSync.pullAllFromCloud(true);
+        const refreshedStudents = await dbGetAll('students');
+        roomStudents = refreshedStudents.filter(s => matchesActiveRoom(s.periodId, schId, clsId, perId, clsName) && s.isActive !== false);
       }
       AppState.students = roomStudents.sort((a, b) => (a.noUrut || 0) - (b.noUrut || 0));
 
       const allAttendance = await dbGetAll('attendance');
       AppState.attendanceMap = {};
-      allAttendance.forEach(a => {
-        if (matchesActiveRoom(a.periodId, schId, clsId, perId, clsName) || AppState.students.some(st => st.id === a.studentId)) {
-          AppState.attendanceMap[a.id] = a;
-          AppState.attendanceMap[`${scopedKey}_${a.studentId}`] = a;
-        }
+      allAttendance.filter(a => matchesActiveRoom(a.periodId, schId, clsId, perId, clsName)).forEach(a => {
+        AppState.attendanceMap[a.id] = a;
+        AppState.attendanceMap[`${scopedKey}_${a.studentId}`] = a;
       });
 
       const allTps = await dbGetAll('tp_iktp');
-      let roomTps = allTps.filter(t => matchesActiveRoom(t.periodId, schId, clsId, perId, clsName));
-      if (roomTps.length === 0 && allTps.length > 0) {
-        roomTps = allTps.filter(t => t.periodId === perId || String(t.periodId || '').includes(schId) || AppState.schools.length <= 1);
-      }
-      // Pastikan pengelompokan elemen TP lama/baru selalu sesuai awalan kodeTP (1.=AGAMA, 2.=JATI_DIRI, 3.=SAINS)
-      const dedupTpMap = new Map();
-      roomTps.sort((a, b) => (a.urutan || 0) - (b.urutan || 0)).forEach(t => {
-        const k = String(t.kodeTP || '').trim();
-        let resolvedEl = t.elemen || 'AGAMA';
-        if (/^1(\.|$)/.test(k)) resolvedEl = 'AGAMA';
-        else if (/^2(\.|$)/.test(k)) resolvedEl = 'JATI_DIRI';
-        else if (/^3(\.|$)/.test(k)) resolvedEl = 'SAINS';
-        const normalizedTp = { ...t, elemen: resolvedEl };
-        const uniqueKey = `${resolvedEl}__${k.toLowerCase() || t.id}`;
-        dedupTpMap.set(uniqueKey, normalizedTp);
-      });
-      AppState.tpList = Array.from(dedupTpMap.values()).sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
+      const roomTps = allTps.filter(t => matchesActiveRoom(t.periodId, schId, clsId, perId, clsName));
+      AppState.tpList = roomTps.sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
 
       const allCp = await dbGetAll('assessments_cp');
       AppState.assessmentsCpMap = {};
-      allCp.forEach(c => {
-        if (matchesActiveRoom(c.periodId, schId, clsId, perId, clsName) || AppState.students.some(st => st.id === c.studentId)) {
-          AppState.assessmentsCpMap[c.id] = c;
-          if (c.studentId && c.elemen && c.jenis && c.iktpId) {
-            AppState.assessmentsCpMap[`${scopedKey}_${c.studentId}_${c.elemen}_${c.jenis}_${c.iktpId}`] = c;
-          }
+      allCp.filter(c => matchesActiveRoom(c.periodId, schId, clsId, perId, clsName)).forEach(c => {
+        AppState.assessmentsCpMap[c.id] = c;
+        if (c.studentId && c.elemen && c.jenis && c.iktpId) {
+          AppState.assessmentsCpMap[`${scopedKey}_${c.studentId}_${c.elemen}_${c.jenis}_${c.iktpId}`] = c;
         }
       });
 
       const allCk = await dbGetAll('checklists');
       AppState.checklistsMap = {};
-      allCk.forEach(c => {
-        if (matchesActiveRoom(c.periodId, schId, clsId, perId, clsName) || AppState.students.some(st => st.id === c.studentId)) {
-          AppState.checklistsMap[c.id] = c;
-          if (c.studentId && c.elemen && c.iktpId) {
-            AppState.checklistsMap[`${scopedKey}_${c.studentId}_${c.elemen}_${c.iktpId}`] = c;
-          }
+      allCk.filter(c => matchesActiveRoom(c.periodId, schId, clsId, perId, clsName)).forEach(c => {
+        AppState.checklistsMap[c.id] = c;
+        if (c.studentId && c.elemen && c.iktpId) {
+          AppState.checklistsMap[`${scopedKey}_${c.studentId}_${c.elemen}_${c.iktpId}`] = c;
         }
       });
 
       const allNar = await dbGetAll('narratives_reports');
       AppState.narrativesMap = {};
-      allNar.forEach(n => {
-        if (matchesActiveRoom(n.periodId, schId, clsId, perId, clsName) || AppState.students.some(st => st.id === n.studentId)) {
-          AppState.narrativesMap[n.id] = n;
-          if (n.studentId) {
-            AppState.narrativesMap[`${scopedKey}_${n.studentId}`] = n;
-          }
+      allNar.filter(n => matchesActiveRoom(n.periodId, schId, clsId, perId, clsName)).forEach(n => {
+        AppState.narrativesMap[n.id] = n;
+        if (n.studentId) {
+          AppState.narrativesMap[`${scopedKey}_${n.studentId}`] = n;
         }
       });
     }
@@ -2214,12 +1958,9 @@
     async function switchActivePeriod(newPeriodId) {
       AppState.activePeriodId = newPeriodId;
       localStorage.setItem('paud_active_period_id', newPeriodId);
-      if (window.CloudSync) {
-        await window.CloudSync.pullRoomBundle(getScopedPeriodKey());
-      }
       await loadActivePeriodData();
       renderCurrentModule();
-      showToast('Periode aktif berhasil diganti & disinkronkan dari Cloud.', 'info');
+      showToast('Periode aktif berhasil diganti.', 'info');
     }
 
     function openNewPeriodModal() {
@@ -2319,10 +2060,6 @@
       localStorage.setItem('paud_active_class_id', clsId);
 
       document.getElementById('loginOverlay')?.classList.add('d-none');
-      showToast('Mengunduh data kelas terbaru dari server Cloud...', 'info');
-      if (window.CloudSync) {
-        await window.CloudSync.pullRoomBundle(getScopedPeriodKey());
-      }
       await loadActivePeriodData();
       renderCurrentModule();
       showToast(`Selamat datang di ruang kerja ${sch.namaSekolah}!`, 'success');
@@ -2540,7 +2277,7 @@
             <button class="btn btn-outline-primary btn-sm" onclick="regenerateStudentNarratives('${s.id}').then(()=>renderRaporAkhirModule(document.getElementById('appContent')))">
               <i class="bi bi-arrow-repeat me-1"></i> Susun Ulang Narasi
             </button>
-            <button class="btn btn-danger btn-sm fw-semibold" onclick="window.print()">
+            <button type="button" class="btn btn-danger btn-sm fw-semibold" onclick="printOrExportRapor()">
               <i class="bi bi-printer-fill me-1"></i> Cetak / Simpan PDF
             </button>
           </div>
@@ -2596,23 +2333,29 @@
 
               <div class="mb-3">
                 <div class="fw-bold bg-light px-2 py-1 border rounded-top small">1. Nilai Agama dan Budi Pekerti</div>
-                <textarea class="form-control rapor-textarea-compact rounded-0 rounded-bottom" rows="4"
+                <textarea class="form-control rapor-textarea-compact rapor-textarea-editor rounded-0 rounded-bottom" rows="3"
+                          oninput="autoResizeRaporTextarea(this); document.getElementById('print_narasiAgama').textContent=this.value"
                           onchange="saveRaporField('${s.id}','narasiAgama',this.value)">${nar.narasiAgama || ''}</textarea>
+                <div id="print_narasiAgama" class="d-none rapor-print-mirror rapor-print-box p-2 rounded-bottom small">${(nar.narasiAgama || '').replace(/</g, '&lt;')}</div>
               </div>
 
               <div class="mb-3">
                 <div class="fw-bold bg-light px-2 py-1 border rounded-top small">2. Jati Diri</div>
-                <textarea class="form-control rapor-textarea-compact rounded-0 rounded-bottom" rows="4"
+                <textarea class="form-control rapor-textarea-compact rapor-textarea-editor rounded-0 rounded-bottom" rows="3"
+                          oninput="autoResizeRaporTextarea(this); document.getElementById('print_narasiJatiDiri').textContent=this.value"
                           onchange="saveRaporField('${s.id}','narasiJatiDiri',this.value)">${nar.narasiJatiDiri || ''}</textarea>
+                <div id="print_narasiJatiDiri" class="d-none rapor-print-mirror rapor-print-box p-2 rounded-bottom small">${(nar.narasiJatiDiri || '').replace(/</g, '&lt;')}</div>
               </div>
 
               <div class="mb-3">
                 <div class="fw-bold bg-light px-2 py-1 border rounded-top small">3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni</div>
-                <textarea class="form-control rapor-textarea-compact rounded-0 rounded-bottom" rows="4"
+                <textarea class="form-control rapor-textarea-compact rapor-textarea-editor rounded-0 rounded-bottom" rows="3"
+                          oninput="autoResizeRaporTextarea(this); document.getElementById('print_narasiSains').textContent=this.value"
                           onchange="saveRaporField('${s.id}','narasiSains',this.value)">${nar.narasiSains || ''}</textarea>
+                <div id="print_narasiSains" class="d-none rapor-print-mirror rapor-print-box p-2 rounded-bottom small">${(nar.narasiSains || '').replace(/</g, '&lt;')}</div>
               </div>
 
-              <div class="row g-3 small mb-3">
+              <div class="row g-3 small mb-2">
                 <div class="col-md-5">
                   <table class="table table-bordered table-sm mb-0">
                     <thead class="table-light"><tr><th colspan="2" class="text-center">Ketidakhadiran</th></tr></thead>
@@ -2625,30 +2368,32 @@
                 </div>
                 <div class="col-md-7">
                   <div class="fw-bold mb-1">Refleksi & Catatan Orang Tua:</div>
-                  <textarea class="form-control form-control-sm" rows="3" placeholder="Diisi oleh orang tua / wali..."
+                  <textarea class="form-control form-control-sm rapor-textarea-editor" rows="2" placeholder="Diisi oleh orang tua / wali..."
+                            oninput="autoResizeRaporTextarea(this); document.getElementById('print_refleksiOrtu').textContent=this.value"
                             onchange="saveRaporField('${s.id}','refleksiOrtu',this.value)">${nar.refleksiOrtu || ''}</textarea>
+                  <div id="print_refleksiOrtu" class="d-none rapor-print-mirror rapor-print-box p-2 rounded small">${(nar.refleksiOrtu || '').replace(/</g, '&lt;')}</div>
                 </div>
               </div>
             </div>
 
-            <div class="row text-center small mt-4 pt-2">
+            <div class="row text-center small mt-3 pt-2" style="page-break-inside: avoid; break-inside: avoid;">
               <div class="col-4">
                 <div>Mengetahui,</div>
                 <div>Orang Tua / Wali</div>
-                <div style="height:55px;"></div>
+                <div style="height:46px;"></div>
                 <div class="fw-bold text-decoration-underline">( .................................... )</div>
               </div>
               <div class="col-4">
                 <div>Mengetahui,</div>
                 <div>Kepala ${sch.namaSekolah || 'Satuan PAUD'}</div>
-                <div style="height:55px;"></div>
+                <div style="height:46px;"></div>
                 <div class="fw-bold text-decoration-underline">${sch.namaKepsek || '....................................'}</div>
                 <div>NIP. ${sch.nipKepsek || '-'}</div>
               </div>
               <div class="col-4">
                 <div>${sch.kecamatan || 'Kampung Laut'}, ${sch.tanggalLaporan || '....................'}</div>
                 <div>Guru Kelas</div>
-                <div style="height:55px;"></div>
+                <div style="height:46px;"></div>
                 <div class="fw-bold text-decoration-underline">${sch.namaGuru || '....................................'}</div>
                 <div>NIP. ${sch.nipGuru || '-'}</div>
               </div>
@@ -2743,6 +2488,16 @@
           </div>
         `}
       `;
+
+      if (activeTab === 'NARASI') {
+        container.querySelectorAll('.rapor-textarea-editor').forEach(ta => autoResizeRaporTextarea(ta));
+      }
+    }
+
+    function autoResizeRaporTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = Math.max(el.scrollHeight + 4, 72) + 'px';
     }
 
     async function adminAddSchool() {
@@ -3084,7 +2839,6 @@
         ...(AppState.school || {}),
         id: scopedKey,
         periodId: scopedKey,
-        updatedAt: Date.now(),
         npsn: document.getElementById('sch_npsn').value.trim(),
         namaSekolah: document.getElementById('sch_namaSekolah').value.trim(),
         namaKepsek: document.getElementById('sch_namaKepsek').value.trim(),
@@ -3215,54 +2969,44 @@
 
         const scopedKey = getScopedPeriodKey();
         let added = 0;
-        let updatedCount = 0;
 
         for (let i = 0; i < rows.length; i++) {
           const r = rows[i];
           const namaLengkap = String(r.Nama_Lengkap || r['Nama Lengkap'] || r.Nama || '').trim();
           if (!namaLengkap) continue;
 
-          const noInduk = String(r.No_Induk || r['No Induk'] || r['Nomor Induk'] || `2025${String(i + 1).padStart(3, '0')}`).trim();
-          const namaPanggilan = String(r.Nama_Panggilan || r['Nama Panggilan'] || namaLengkap.split(' ')[0]).trim();
-          const existingStd = AppState.students.find(s =>
-            (noInduk && String(s.noInduk).trim() === noInduk) ||
-            String(s.namaLengkap).trim().toLowerCase() === namaLengkap.toLowerCase()
-          );
-
-          const stdObj = {
-            id: existingStd ? existingStd.id : `STD_${Date.now()}_${i}`,
+          const studentObj = {
+            id: `STD_${Date.now()}_${i}`,
             periodId: scopedKey,
-            updatedAt: Date.now(),
-            noUrut: Number(r.No_Urut || r['No Urut'] || r.No || (existingStd ? existingStd.noUrut : (AppState.students.length + added + 1))),
-            noInduk,
+            noUrut: Number(r.No_Urut || r['No Urut'] || (AppState.students.length + added + 1)),
+            noInduk: String(r.No_Induk || r['No Induk'] || `${2025001 + AppState.students.length + added}`).trim(),
             nisn: String(r.NISN || '').trim(),
             namaLengkap,
-            namaPanggilan,
-            jenisKelamin: String(r.Jenis_Kelamin || r['Jenis Kelamin'] || r.JK || 'L').toUpperCase().startsWith('P') ? 'P' : 'L',
+            namaPanggilan: String(r.Nama_Panggilan || r['Nama Panggilan'] || namaLengkap.split(' ')[0]).trim(),
+            jenisKelamin: String(r.Jenis_Kelamin || r.JK || 'L').toUpperCase().startsWith('P') ? 'P' : 'L',
             agama: String(r.Agama || 'Islam').trim(),
             isActive: true,
             tempatLahir: String(r.Tempat_Lahir || r['Tempat Lahir'] || '').trim(),
             tanggalLahir: String(r.Tanggal_Lahir || r['Tanggal Lahir'] || '').trim(),
-            pendidikanSebelumnya: String(r.Pendidikan_Sebelumnya || r['Pendidikan Sebelumnya'] || '').trim(),
-            alamatSiswa: String(r.Alamat_Anak || r['Alamat Anak'] || r.Alamat || '').trim(),
-            namaAyah: String(r.Nama_Ayah || r['Nama Ayah'] || '').trim(),
-            pekerjaanAyah: String(r.Pekerjaan_Ayah || r['Pekerjaan Ayah'] || '').trim(),
-            namaIbu: String(r.Nama_Ibu || r['Nama Ibu'] || '').trim(),
-            pekerjaanIbu: String(r.Pekerjaan_Ibu || r['Pekerjaan Ibu'] || '').trim(),
-            alamatOrtu: String(r.Alamat_Ortu || r['Alamat Ortu'] || '').trim(),
+            pendidikanSebelumnya: String(r.Pendidikan_Sebelumnya || '').trim(),
+            alamatSiswa: String(r.Alamat_Anak || r.Alamat || '').trim(),
+            namaAyah: String(r.Nama_Ayah || '').trim(),
+            pekerjaanAyah: String(r.Pekerjaan_Ayah || '').trim(),
+            namaIbu: String(r.Nama_Ibu || '').trim(),
+            pekerjaanIbu: String(r.Pekerjaan_Ibu || '').trim(),
+            alamatOrtu: String(r.Alamat_Ortu || '').trim(),
             desa: String(r.Desa || '').trim(),
             kecamatan: String(r.Kecamatan || '').trim(),
             kabupaten: String(r.Kabupaten || '').trim(),
             provinsi: String(r.Provinsi || '').trim()
           };
-          await dbPut('students', stdObj);
-          if (existingStd) updatedCount++;
-          else added++;
+          await dbPut('students', studentObj);
+          added++;
         }
 
         await loadActivePeriodData();
         renderSiswaModule(document.getElementById('appContent'));
-        showToast(`Berhasil mengimpor ${added} siswa baru${updatedCount ? ` dan memperbarui ${updatedCount} siswa` : ''}!`, 'success');
+        showToast(`Berhasil mengimpor ${added} peserta didik dari Excel!`, 'success');
       } catch (err) {
         showToast('Gagal mengimpor Excel siswa: ' + err.message, 'danger');
       }
@@ -3309,7 +3053,6 @@
       const obj = {
         id: existingId || `STD_${Date.now()}`,
         periodId: scopedKey,
-        updatedAt: Date.now(),
         noUrut: Number(document.getElementById('std_noUrut').value) || (AppState.students.length + 1),
         noInduk,
         nisn: document.getElementById('std_nisn').value.trim(),
@@ -3462,7 +3205,6 @@
         bulanan: {},
         rekap: { totalS: 0, totalI: 0, totalA: 0, totalSemua: 0 }
       };
-      existing.updatedAt = Date.now();
       existing.bulanan[mKey] = existing.bulanan[mKey] || { s: 0, i: 0, a: 0 };
       existing.bulanan[mKey][field] = Math.max(0, parseInt(rawVal, 10) || 0);
 
@@ -3560,20 +3302,17 @@
 
         const scopedKey = getScopedPeriodKey();
         let added = 0;
-        let updatedCount = 0;
-        let lastElemen = '';
-
-        const existingAllTps = await dbGetAll('tp_iktp');
-        const existingRoomTps = existingAllTps.filter(t => t.periodId === scopedKey);
+        let overwritten = 0;
 
         for (let i = 0; i < rows.length; i++) {
           const r = rows[i];
           const deskripsiTP = String(r.Deskripsi_TP || r['Deskripsi TP'] || r.TP || '').trim();
           if (!deskripsiTP) continue;
 
-          const kodeTP = String(r.Kode_TP || r['Kode TP'] || `${i + 1}.1`).trim();
+          const kodeTP = String(r.Kode_TP || r['Kode TP'] || '').trim();
           const rawEl = String(r.Elemen || '').toUpperCase().trim();
 
+          // Pemetaan ketat berdasarkan awalan kode TP (1.x = AGAMA, 2.x = JATI_DIRI, 3.x = SAINS)
           let elemen = '';
           if (/^1(\.|$)/.test(kodeTP)) {
             elemen = 'AGAMA';
@@ -3581,57 +3320,73 @@
             elemen = 'JATI_DIRI';
           } else if (/^3(\.|$)/.test(kodeTP)) {
             elemen = 'SAINS';
-          } else if (rawEl) {
-            if (rawEl.includes('JATI')) elemen = 'JATI_DIRI';
-            else if (rawEl.includes('SAINS') || rawEl.includes('LITERASI') || rawEl.includes('STEAM')) elemen = 'SAINS';
-            else if (rawEl.includes('AGAMA')) elemen = 'AGAMA';
-          } else if (lastElemen) {
-            elemen = lastElemen;
-          } else {
+          } else if (rawEl.includes('JATI')) {
+            elemen = 'JATI_DIRI';
+          } else if (rawEl.includes('SAINS') || rawEl.includes('LITERASI') || rawEl.includes('STEAM')) {
+            elemen = 'SAINS';
+          } else if (rawEl.includes('AGAMA')) {
             elemen = 'AGAMA';
+          } else {
+            continue;
           }
-          lastElemen = elemen;
 
-          const matchedExisting = existingRoomTps.find(t =>
-            String(t.kodeTP || '').trim().toLowerCase() === kodeTP.toLowerCase() &&
-            (t.elemen === elemen || /^1(\.|$)/.test(kodeTP) || /^2(\.|$)/.test(kodeTP) || /^3(\.|$)/.test(kodeTP))
+          const finalKodeTP = kodeTP || (elemen === 'AGAMA' ? `1.${i + 1}` : elemen === 'JATI_DIRI' ? `2.${i + 1}` : `3.${i + 1}`);
+
+          // Cari semua TP lama dengan kode yang sama (baik di elemen ini maupun tercampur di elemen lain) agar tidak ganda
+          const duplicates = AppState.tpList.filter(
+            t => String(t.kodeTP || '').trim().toLowerCase() === finalKodeTP.toLowerCase()
           );
+          const primaryTp = duplicates.find(t => t.elemen === elemen) || duplicates[0];
+          const tpId = primaryTp ? primaryTp.id : `TP_${Date.now()}_${i}`;
 
+          // Hapus salinan ganda lainnya jika sebelumnya sempat tercampur antar-elemen
+          for (const dup of duplicates) {
+            if (dup.id !== tpId) {
+              await dbDelete('tp_iktp', dup.id);
+              AppState.tpList = AppState.tpList.filter(x => x.id !== dup.id);
+            }
+          }
+
+          // Kumpulkan IKTP dari kolom IKTP_1..10 tanpa duplikat teks yang sama
           const iktpList = [];
+          const seenIkTexts = new Set();
           for (let k = 1; k <= 10; k++) {
             const ikText = String(r[`IKTP_${k}`] || r[`IKTP ${k}`] || '').trim();
-            if (ikText) {
-              const prevIktp = matchedExisting?.iktpList?.[k - 1];
+            const normIk = ikText.toLowerCase().replace(/\s+/g, ' ');
+            if (ikText && !seenIkTexts.has(normIk)) {
+              seenIkTexts.add(normIk);
+              const ikIdx = iktpList.length + 1;
+              const oldIk = primaryTp?.iktpList?.[ikIdx - 1];
               iktpList.push({
-                iktpId: prevIktp?.iktpId || `IK_${Date.now()}_${i}_${k}`,
-                kodeIKTP: `IKTP ${k}`,
+                iktpId: oldIk?.iktpId || `IK_${tpId}_${ikIdx}`,
+                kodeIKTP: `IKTP ${ikIdx}`,
                 deskripsiIKTP: ikText
               });
             }
           }
 
           const tpObj = {
-            id: matchedExisting ? matchedExisting.id : `TP_${Date.now()}_${i}`,
+            id: tpId,
             periodId: scopedKey,
-            updatedAt: Date.now(),
             elemen,
-            kodeTP,
-            urutan: Number(r.Urutan || (matchedExisting ? matchedExisting.urutan : (existingRoomTps.length + added + 1))),
+            kodeTP: finalKodeTP,
+            urutan: primaryTp ? primaryTp.urutan : Number(r.Urutan || (AppState.tpList.length + added + 1)),
             deskripsiTP,
             iktpList
           };
           await dbPut('tp_iktp', tpObj);
-          if (matchedExisting) {
-            updatedCount++;
+          if (primaryTp) {
+            Object.assign(primaryTp, tpObj);
+            overwritten++;
           } else {
-            existingRoomTps.push(tpObj);
+            AppState.tpList.push(tpObj);
             added++;
           }
         }
 
         await loadActivePeriodData();
         renderTpIktpModule(document.getElementById('appContent'));
-        showToast(`Impor selesai: ${added} TP baru ditambahkan, ${updatedCount} TP yang sudah ada berhasil ditimpa/diperbarui!`, 'success');
+        showToast(`Impor bersih: ${added} TP baru, ${overwritten} TP diperbarui (tanpa kode/IKTP ganda)!`, 'success');
       } catch (err) {
         showToast('Gagal mengimpor Excel TP & IKTP: ' + err.message, 'danger');
       }
@@ -3765,26 +3520,47 @@
       const deskripsiTP = document.getElementById('tp_deskripsiTP').value.trim();
       if (!deskripsiTP) return showToast('Deskripsi TP wajib diisi.', 'warning');
 
+      let elemen = document.getElementById('tp_elemen').value;
+      const kodeTPInput = document.getElementById('tp_kodeTP').value.trim();
+
+      // Pastikan kode 1.x selalu di Agama, 2.x di Jati Diri, dan 3.x di Sains
+      if (/^1(\.|$)/.test(kodeTPInput)) elemen = 'AGAMA';
+      else if (/^2(\.|$)/.test(kodeTPInput)) elemen = 'JATI_DIRI';
+      else if (/^3(\.|$)/.test(kodeTPInput)) elemen = 'SAINS';
+
+      const finalKodeTP = kodeTPInput || (elemen === 'AGAMA' ? '1.1' : elemen === 'JATI_DIRI' ? '2.1' : '3.1');
+      const existingId = document.getElementById('tp_id').value;
+
+      // Cegah kode TP ganda pada database
+      const conflictTp = AppState.tpList.find(
+        t => t.id !== existingId && String(t.kodeTP || '').trim().toLowerCase() === finalKodeTP.toLowerCase()
+      );
+      if (conflictTp) {
+        return showToast(`Kode TP "${finalKodeTP}" sudah ada! Silakan edit TP tersebut atau gunakan nomor kode lain.`, 'warning');
+      }
+
       const iktpList = [];
-      document.querySelectorAll('#iktpRowsContainer .iktp-row-item').forEach((row, idx) => {
+      const seenIk = new Set();
+      document.querySelectorAll('#iktpRowsContainer .iktp-row-item').forEach((row) => {
         const desc = row.querySelector('.iktp-desc').value.trim();
-        if (desc) {
+        const normDesc = desc.toLowerCase().replace(/\s+/g, ' ');
+        if (desc && !seenIk.has(normDesc)) {
+          seenIk.add(normDesc);
+          const idx = iktpList.length + 1;
           iktpList.push({
-            iktpId: row.dataset.iktpId || `IK_${Date.now()}_${idx + 1}`,
-            kodeIKTP: row.querySelector('.iktp-kode').value.trim() || `IKTP ${idx + 1}`,
+            iktpId: row.dataset.iktpId || `IK_${Date.now()}_${idx}`,
+            kodeIKTP: `IKTP ${idx}`,
             deskripsiIKTP: desc
           });
         }
       });
 
-      const existingId = document.getElementById('tp_id').value;
       const scopedKey = getScopedPeriodKey();
       const obj = {
         id: existingId || `TP_${Date.now()}`,
         periodId: scopedKey,
-        updatedAt: Date.now(),
-        elemen: document.getElementById('tp_elemen').value,
-        kodeTP: document.getElementById('tp_kodeTP').value.trim() || 'TP',
+        elemen,
+        kodeTP: finalKodeTP,
         urutan: Number(document.getElementById('tp_urutan').value) || 1,
         deskripsiTP,
         iktpList
@@ -3793,7 +3569,7 @@
       bootstrap.Modal.getInstance(document.getElementById('tpModal'))?.hide();
       await loadActivePeriodData();
       renderTpIktpModule(document.getElementById('appContent'));
-      showToast('TP & IKTP berhasil disimpan!', 'success');
+      showToast('TP & IKTP berhasil disimpan tanpa duplikasi!', 'success');
     }
 
     function deleteTp(tpId) {
@@ -3958,7 +3734,7 @@
     async function saveCeklisItem(studentId, elemen, ckId, kategori) {
       const scopedKey = getScopedPeriodKey();
       const ckKey = `${scopedKey}_${studentId}_${elemen}_${ckId}`;
-      const obj = { id: ckKey, periodId: scopedKey, studentId, elemen, iktpId: ckId, kategori, updatedAt: Date.now() };
+      const obj = { id: ckKey, periodId: scopedKey, studentId, elemen, iktpId: ckId, kategori };
       AppState.checklistsMap[ckKey] = obj;
       await dbPut('checklists', obj);
     }
@@ -4322,9 +4098,116 @@
       const narKey = `${scopedKey}_${studentId}`;
       const existing = AppState.narrativesMap[narKey] || { id: narKey, periodId: scopedKey, studentId };
       existing[field] = value;
-      existing.updatedAt = Date.now();
       AppState.narrativesMap[narKey] = existing;
       await dbPut('narratives_reports', existing);
+    }
+
+    function printOrExportRapor() {
+      const raporEl = document.querySelector('#appContent .rapor-page');
+      if (!raporEl) {
+        return showToast('Halaman rapor tidak ditemukan.', 'warning');
+      }
+
+      const clone = raporEl.cloneNode(true);
+      clone.querySelectorAll('.no-print').forEach(el => el.remove());
+
+      const origTextareas = raporEl.querySelectorAll('textarea');
+      const cloneTextareas = clone.querySelectorAll('textarea');
+      origTextareas.forEach((ta, idx) => {
+        const divBox = document.createElement('div');
+        divBox.className = 'rapor-print-box p-2 rounded-bottom small';
+        divBox.textContent = ta.value || '';
+        if (cloneTextareas[idx]) {
+          cloneTextareas[idx].replaceWith(divBox);
+        }
+      });
+      clone.querySelectorAll('.rapor-print-mirror').forEach(el => el.remove());
+
+      const s = AppState.students.find(st => st.id === AppState.selectedRaporStudentId);
+      const safeName = (s?.namaLengkap || 'Peserta_Didik').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const docTitle = `Rapor_PAUD_${safeName}`;
+
+      const printableHtml = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${docTitle}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    @page { size: A4 portrait; margin: 10mm 14mm; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; background: #fff; margin: 0; padding: 12px; font-size: 10pt; }
+    .rapor-page { max-width: 210mm; margin: 0 auto; background: #fff; }
+    .rapor-print-box {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      min-height: 16mm;
+      font-size: 9.8pt;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .toolbar-cetak {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    @media print {
+      body { padding: 0; }
+      .toolbar-cetak { display: none !important; }
+      .rapor-page {
+        display: block;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar-cetak">
+    <span style="font-size:13px;font-weight:600;color:#1e3a8a;">Pratinjau Cetak Rapor — ${s?.namaLengkap || ''}</span>
+    <button onclick="window.print()" style="background:#dc2626;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-weight:600;cursor:pointer;">
+      Cetak / Simpan PDF
+    </button>
+  </div>
+  ${clone.outerHTML}
+  <script>
+    window.onload = function() {
+      setTimeout(function() { window.print(); }, 450);
+    };
+  <\/script>
+</body>
+</html>`;
+
+      const printWin = window.open('', '_blank');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(printableHtml);
+        printWin.document.close();
+        return;
+      }
+
+      // Fallback jika browser HP / WebView memblokir popup window.open
+      try {
+        window.print();
+      } catch (_) {}
+
+      const blob = new Blob([printableHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${docTitle}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast('Halaman rapor siap cetak telah diunduh. Buka file tersebut di Chrome lalu pilih Bagikan > Cetak / Simpan PDF.', 'info');
     }
 
     // ============================================================================
@@ -4388,9 +4271,6 @@
         if (AppState.activeSchoolId && AppState.activeClassId) {
           const overlay = document.getElementById('loginOverlay');
           if (overlay) overlay.classList.add('d-none');
-          if (window.CloudSync) {
-            await window.CloudSync.pullRoomBundle(getScopedPeriodKey());
-          }
           await loadActivePeriodData();
           renderCurrentModule();
         } else {
